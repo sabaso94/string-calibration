@@ -1,0 +1,18 @@
+# Where each correction is fitted and how it is checked (spec section 9).
+# The fit reference is the headline reference of that organism and network;
+# the second reference is another reference of the same organism and network;
+# the absolute check is KEGG for functional links. Physical links have no
+# KEGG, so their absolute check is human Complex Portal.
+targets:
+  9606_functional:
+    {organism: 9606, network: functional, fit: reactome, fit_score: no_database,
+     channels_from: group_by_channel_reactome_human, headline: reactome_human,
+     second: kegg_human, second_score: no_database, check: kegg_human, check_score: no_database}
+  9606_physical:
+    {organism: 9606, network: physical, fit: corum_strict, fit_score: recomputed,
+     channels_from: group_by_channel_corum_strict_human, headline: corum_strict_human,
+     second: cp_human, second_score: no_database, check: cp_human, check_score: no_database}
+  4932_functional:
+    {organism: 4932, network: functional, fit: gobp_yeast, fit_score: recomputed,
+     channels_from: group_by_channel_gobp_yeast, headline: gobp_yeast,
+     second: kegg_yeast, second_score: no_database, check: kegg_yeast, check_score: no_database}

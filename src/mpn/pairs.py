@@ -38,7 +38,12 @@ def _pair_index(a: np.ndarray, b: np.ndarray, n: int) -> np.ndarray:
     return a * n - a * (a + 1) // 2 + (b - a - 1)
 
 
-def build_pairs(ref: Reference, scores: pd.DataFrame, score_cols: list[str]) -> Pairs:
+def build_pairs(ref: Reference, scores: pd.DataFrame, score_cols: list[str], floor: bool = True) -> Pairs:
+    """Eligible pairs of ``ref`` with ``score_cols`` looked up from ``scores``.
+
+    With ``floor`` (the default) scores below 150 become 0, the below-150
+    group. ``floor=False`` keeps channel scores as listed, for recombination.
+    """
     proteins = np.array(sorted(set().union(*ref.sets.values())) if ref.sets else [], dtype=object)
     n = len(proteins)
     code = pd.Index(proteins)
@@ -62,7 +67,7 @@ def build_pairs(ref: Reference, scores: pd.DataFrame, score_cols: list[str]) -> 
     for col in score_cols:
         s = np.zeros(total, dtype=np.int16)
         v = scores[col].to_numpy()[found].astype(np.int16) if len(scores) else np.array([], dtype=np.int16)
-        s[idx] = np.where(v >= SCORE_FLOOR, v, 0)
+        s[idx] = np.where(v >= SCORE_FLOOR, v, 0) if floor else v
         score[col] = s
 
     keep = None

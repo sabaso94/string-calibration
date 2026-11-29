@@ -50,3 +50,21 @@ def test_sample_headline_rows(sample_run):
         row = odds[(odds.level == "little") & odds.depth_matched]
         assert len(row) == 1
         assert row.lo.iloc[0] <= row.estimate.iloc[0] <= row.hi.iloc[0]
+
+
+def test_sample_fix_runs(sample_run):
+    import json
+
+    subprocess.run(
+        ["snakemake", "-s", str(ROOT / "workflow" / "Snakefile"), "--directory", str(ROOT), "-c2", "fix",
+         "--config", "run=sample", f"results_dir={sample_run.parent}"],
+        check=True, capture_output=True, text=True,
+    )
+    params = json.loads((sample_run / "fix_params.json").read_text())
+    assert set(params) == {"9606", "4932"}
+    assert set(params["9606"]) == {"functional", "physical"}
+    for target in ("9606_functional", "9606_physical", "4932_functional"):
+        report = pd.read_csv(sample_run / "fix" / f"{target}_report.tsv", sep="\t").set_index("key")["value"]
+        assert "outcome" in report.index
+        for groups in params[target[:4]][target[5:]].values():
+            assert groups["typical"] == [0.0, 1.0]

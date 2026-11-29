@@ -60,6 +60,7 @@ wildcard_constraints:
     ref="|".join(ANALYSES["references"]),
     org="9606|4932",
     network="functional|physical",
+    target="9606_functional|9606_physical|4932_functional",
 
 
 def verified(_wildcards=None):
@@ -130,3 +131,49 @@ rule analyse:
         outdir=str(RES),
     script:
         "scripts/analyse.py"
+
+
+# ----------------------------------------------------------------------- fix
+
+FIX = yaml.safe_load(open("config/fix.yaml"))["targets"]
+
+
+rule fix:
+    input:
+        RES / "fix_params.json",
+
+
+rule fix_target:
+    input:
+        refs=lambda w: [RES / "refs" / f"{FIX[w.target][r]}.pkl" for r in ("fit", "second", "check")],
+        scores=lambda w: RES / "scores" / f"{FIX[w.target]['organism']}_{FIX[w.target]['network']}.parquet",
+        study=lambda w: RES / "study" / f"{FIX[w.target]['organism']}.tsv",
+        channel_or=lambda w: RES / f"or_{FIX[w.target]['channels_from']}.tsv",
+        headline_or=lambda w: RES / f"or_{FIX[w.target]['headline']}.tsv",
+    output:
+        params=RES / "fix" / "{target}_params.json",
+        odds=RES / "fix" / "{target}_or.tsv",
+        rel=RES / "fix" / "{target}_reliability.tsv",
+        report=RES / "fix" / "{target}_report.tsv",
+    params:
+        target=lambda w: FIX[w.target],
+        reps=config["sample_reps"] if SAMPLE else config["bootstrap"]["reps"],
+        seed=config["folds"]["seed"],
+        k=config["folds"]["k"],
+    script:
+        "scripts/fit_fix.py"
+
+
+rule fix_params:
+    input:
+        [RES / "fix" / f"{t}_params.json" for t in FIX],
+    output:
+        RES / "fix_params.json",
+    run:
+        import json
+
+        merged = {}
+        for t, path in zip(FIX, input):
+            org, net = str(FIX[t]["organism"]), FIX[t]["network"]
+            merged.setdefault(org, {})[net] = json.load(open(path))
+        json.dump(merged, open(output[0], "w"), indent=2, sort_keys=True)

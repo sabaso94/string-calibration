@@ -71,3 +71,10 @@ def test_depth_counts_sets_per_protein():
     p = build_pairs(_ref(SETS), _scores([]), ["recomputed"])
     depth = dict(zip(p.proteins, p.depth))
     assert depth == {"A": 1, "B": 1, "C": 2, "D": 1}
+
+
+def test_floor_can_be_kept_off_for_recombination():
+    scores = _scores([("A", "B", 120, 41)])
+    p = build_pairs(_ref(SETS), scores, ["recomputed"], floor=False)
+    k = _pairs_as_names(p).index(("A", "B"))
+    assert p.score["recomputed"][k] == 120

@@ -156,8 +156,8 @@ class Prepared:
 
 
 def prepare(ref: Reference, scores: pd.DataFrame, study: pd.DataFrame, score_cols: list[str],
-            counts: str = "focused") -> Prepared:
-    pairs = build_pairs(ref, scores, score_cols)
+            counts: str = "focused", floor: bool = True) -> Prepared:
+    pairs = build_pairs(ref, scores, score_cols, floor=floor)
     s = study.set_index("protein")
     groups = pd.Series(pd.Categorical(s[f"group_{counts}"], categories=GROUPS, ordered=True), index=s.index)
     codes = group_codes(pairs.proteins, groups)
