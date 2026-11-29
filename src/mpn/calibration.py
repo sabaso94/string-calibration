@@ -30,6 +30,12 @@ MIN_BIN_PAIRS = 100
 CLIP = (0.150, 0.999)
 GROUP_LABELS = np.array(["none", *GROUPS], dtype=object)  # index = code + 1
 DEPTH_LABELS = np.array(DEPTH_BINS, dtype=object)
+# Both proteins' study groups, unordered: code = position in this list - 1.
+GRID_LABELS = np.array(
+    ["none", "little-little", "little-typical", "little-well", "typical-typical", "typical-well", "well-well"],
+    dtype=object,
+)
+_GRID_CODE = {(0, 0): 0, (0, 1): 1, (0, 2): 2, (1, 1): 3, (1, 2): 4, (2, 2): 5}
 
 
 class FitFailed(RuntimeError):
@@ -53,26 +59,44 @@ def pair_weights(protein_w: np.ndarray, i: np.ndarray, j: np.ndarray) -> np.ndar
     return protein_w[i] * protein_w[j]
 
 
+def grid_codes(groups_by_code: np.ndarray, i: np.ndarray, j: np.ndarray) -> np.ndarray:
+    """Unordered pair of both proteins' study groups, coded into ``GRID_LABELS`` (-1 = none)."""
+    a, b = groups_by_code[i].astype(np.int64), groups_by_code[j].astype(np.int64)
+    lo, hi = np.minimum(a, b), np.maximum(a, b)
+    lut = np.full((3, 3), -1, dtype=np.int8)
+    for (x, y), c in _GRID_CODE.items():
+        lut[x, y] = c
+    out = np.full(len(a), -1, dtype=np.int8)
+    ok = lo >= 0
+    out[ok] = lut[lo[ok], hi[ok]]
+    return out
+
+
 def cells(
     score: np.ndarray,
     true: np.ndarray,
     group: np.ndarray,
     depth: np.ndarray,
     pair_w: np.ndarray | None = None,
+    labels: np.ndarray = GROUP_LABELS,
 ) -> pd.DataFrame:
-    """Aggregate listed pairs into (score, group, depth) cells with totals ``n`` and ``k``."""
+    """Aggregate listed pairs into (score, group, depth) cells with totals ``n`` and ``k``.
+
+    ``group`` holds codes into ``labels`` offset by one (code -1 is ``labels[0]``, "none").
+    """
     listed = score > 0
     s = score[listed].astype(np.int64)
-    key = (s * 4 + (group[listed].astype(np.int64) + 1)) * 3 + depth[listed].astype(np.int64)
-    size = 1001 * 4 * 3
+    g = len(labels)
+    key = (s * g + (group[listed].astype(np.int64) + 1)) * 3 + depth[listed].astype(np.int64)
+    size = 1001 * g * 3
     w = None if pair_w is None else pair_w[listed].astype(np.float64)
     t = true[listed]
     n = np.bincount(key, weights=w, minlength=size)
     k = np.bincount(key[t], weights=None if w is None else w[t], minlength=size)
     occupied = np.flatnonzero(n > 0) if pair_w is None else np.flatnonzero(np.bincount(key, minlength=size))
     out = pd.DataFrame({
-        "score": (occupied // 12).astype(np.int16),
-        "group": GROUP_LABELS[(occupied // 3) % 4],
+        "score": (occupied // (3 * g)).astype(np.int16),
+        "group": labels[(occupied // 3) % g],
         "depth": DEPTH_LABELS[occupied % 3],
         "n": n[occupied],
         "k": k[occupied],

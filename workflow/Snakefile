@@ -39,3 +39,94 @@ rule verify_inputs:
         for f, row in MANIFEST.iterrows():
             if row.sha256 != "-":
                 verify(RAW / f, row.sha256)
+
+
+# ------------------------------------------------------------------ analyses
+
+import yaml
+
+ANALYSES = yaml.safe_load(open("config/analyses.yaml"))
+SAMPLE = RUN == "sample"
+DATA = Path("tests/data") if SAMPLE else RAW
+RES = Path(config.get("results_dir", "results")) / RUN
+TABLES = ("reliability", "below150", "auroc", "or", "counts")
+ORGANISMS = (9606, 4932)
+NETWORKS = ("functional", "physical")
+LINKS = {"functional": "links.full", "physical": "physical.links.full"}
+
+
+wildcard_constraints:
+    analysis="|".join(ANALYSES["analyses"]),
+    ref="|".join(ANALYSES["references"]),
+    org="9606|4932",
+    network="functional|physical",
+
+
+def verified(_wildcards=None):
+    """Full runs depend on the checksum check; the sample run uses tests/data."""
+    return [] if SAMPLE else [f"results/{RUN}/inputs.verified"]
+
+
+def refs_of(analysis):
+    a = ANALYSES["analyses"][analysis]
+    return a.get("references") or [a["reference"]]
+
+
+rule all_tables:
+    input:
+        [RES / f"{t}_{a}.tsv" for a in ANALYSES["analyses"] for t in TABLES],
+
+
+rule scores:
+    input:
+        links=lambda w: DATA / f"{w.org}.protein.{LINKS[w.network]}.v12.5.txt.gz",
+        ok=verified,
+    output:
+        RES / "scores" / "{org}_{network}.parquet",
+    script:
+        "scripts/scores.py"
+
+
+rule study:
+    input:
+        aliases=lambda w: DATA / f"{w.org}.protein.aliases.v12.5.txt.gz",
+        g2p=DATA / "gene2pubmed.gz",
+        ok=verified,
+    output:
+        RES / "study" / "{org}.tsv",
+    params:
+        g2p_taxid=lambda w: config["g2p_taxa"][int(w.org)],
+        max_genes=config["focused_max_genes"],
+    script:
+        "scripts/study.py"
+
+
+rule build_reference:
+    input:
+        ok=verified,
+    output:
+        RES / "refs" / "{ref}.pkl",
+    params:
+        spec=lambda w: ANALYSES["references"][w.ref],
+        raw=str(DATA),
+        cfg=config,
+    script:
+        "scripts/build_reference.py"
+
+
+rule analyse:
+    input:
+        refs=lambda w: [RES / "refs" / f"{r}.pkl" for r in refs_of(w.analysis)],
+        scores=lambda w: [RES / "scores" / f"{ANALYSES['references'][r]['organism']}_{ANALYSES['references'][r]['network']}.parquet"
+                          for r in refs_of(w.analysis)],
+        study=lambda w: [RES / "study" / f"{ANALYSES['references'][r]['organism']}.tsv" for r in refs_of(w.analysis)],
+    output:
+        [RES / f"{t}_{{analysis}}.tsv" for t in TABLES],
+    params:
+        spec=lambda w: ANALYSES["analyses"][w.analysis],
+        channels=ANALYSES["channels"],
+        reps=config["sample_reps"] if SAMPLE else config["bootstrap"]["reps"],
+        seed=config["bootstrap"]["seed"],
+        outdir=str(RES),
+    script:
+        "scripts/analyse.py"

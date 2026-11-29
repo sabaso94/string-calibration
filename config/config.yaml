@@ -25,3 +25,7 @@ folds: {k: 5, seed: 20261201}
 kegg_overview_prefixes: ["011", "012"]
 # Maps that group genes by gene family rather than by a shared process.
 kegg_excluded_maps: ["04740", "04742", "04080", "04060", "04061", "02010"]
+
+# CI and the sample-file run use fewer bootstrap replicates.
+sample_reps: 30
+results_dir: results

@@ -150,3 +150,14 @@ def test_bootstrap_skips_empty_group():
     assert res.skipped == expected_skips
     assert np.isfinite(res.lo["little"]) and res.lo["little"] > 0
     assert np.isfinite(res.hi["little"])
+
+
+def test_cells_custom_labels():
+    from mpn.calibration import GRID_LABELS, grid_codes
+
+    codes = np.array([0, 1, 2, -1], dtype=np.int8)
+    g = grid_codes(codes, np.array([0, 0, 1, 3]), np.array([2, 1, 2, 0]))
+    assert [GRID_LABELS[c + 1] for c in g] == ["little-well", "little-typical", "typical-well", "none"]
+    score = np.array([300, 300, 300, 300], dtype=np.int16)
+    c = cells(score, np.ones(4, dtype=bool), g, np.zeros(4, dtype=np.int8), labels=GRID_LABELS)
+    assert sorted(c.group) == ["little-typical", "little-well", "none", "typical-well"]
