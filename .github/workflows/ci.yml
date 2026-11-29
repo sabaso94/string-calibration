@@ -13,3 +13,18 @@ jobs:
       - run: uv python install 3.12
       - run: uv sync --frozen
       - run: uv run pytest -q
+
+  sample-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv python install 3.12
+      - run: uv sync --frozen
+      - run: uv run snakemake -c2 all --config run=sample
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-figures
+          path: |
+            results/sample/figures/
+            results/sample/docs/results.md

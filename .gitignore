@@ -1,5 +1,5 @@
-data/
-results/
+/data/
+/results/
 .snakemake/
 .venv/
 __pycache__/

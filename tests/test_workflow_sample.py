@@ -56,3 +56,21 @@ def test_sample_fix_runs(sample_run):
         assert "outcome" in report.index
         for groups in params[target[:4]][target[5:]].values():
             assert groups["typical"] == [0.0, 1.0]
+
+
+def test_sample_release_files(sample_run):
+    subprocess.run(
+        ["snakemake", "-s", str(ROOT / "workflow" / "Snakefile"), "--directory", str(ROOT), "-c2", "release",
+         "--config", "run=sample", f"results_dir={sample_run.parent}"],
+        check=True, capture_output=True, text=True,
+    )
+    rel = sample_run / "release"
+    expected = {"9606.protein.links.adjusted.v12.5.txt.gz", "4932.protein.links.adjusted.v12.5.txt.gz",
+                "9606.protein.physical.links.adjusted.v12.5.txt.gz", "9606.focused_counts.tsv",
+                "4932.focused_counts.tsv", "fix_params.json", "LICENSE-DATA"}
+    assert {p.name for p in rel.iterdir()} == expected
+    counts = pd.read_csv(rel / "9606.focused_counts.tsv", sep="\t")
+    assert list(counts.columns) == ["string_protein_id", "focused_count"]
+    adjusted = pd.read_csv(rel / "4932.protein.links.adjusted.v12.5.txt.gz", sep="\t")
+    assert adjusted.columns[-1] == "adjusted_combined_score"
+    assert "STRING" in (rel / "LICENSE-DATA").read_text() and "CC BY 4.0" in (rel / "LICENSE-DATA").read_text()
