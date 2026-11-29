@@ -179,13 +179,17 @@ def _corum(tmp_path, complexes):
 
 def test_corum_strict_records_pairs(tmp_path):
     path = _corum(tmp_path, [("1", ["P1", "P2", "P3"]), ("2", ["P4", "P5"]), ("3", ["P6"])])
-    exclude = {frozenset({"9606.P1", "9606.P2"}), frozenset({"9606.P50", "9606.P51"})}
+    # P1-P2 shares a CORUM complex; P1-P4 does not (unsupported in CORUM) but shares a
+    # Complex Portal complex; P50-P51 are not CORUM proteins at all.
+    exclude = {frozenset({"9606.P1", "9606.P2"}), frozenset({"9606.P1", "9606.P4"}),
+               frozenset({"9606.P50", "9606.P51"})}
     full = load_corum(path, HUMAN)
     strict = load_corum(path, HUMAN, strict_exclude=exclude)
     assert full.excluded_pairs == frozenset()
     assert strict.sets == full.sets == {"1": frozenset({"9606.P1", "9606.P2", "9606.P3"}),
                                         "2": frozenset({"9606.P4", "9606.P5"})}
-    assert strict.excluded_pairs == frozenset({frozenset({"9606.P1", "9606.P2"})})
+    # Spec section 6: every eligible pair sharing a Complex Portal or GO complex is removed from grading.
+    assert strict.excluded_pairs == frozenset({frozenset({"9606.P1", "9606.P2"}), frozenset({"9606.P1", "9606.P4"})})
     assert strict.label == full.label == "independent"
     assert strict.name == "corum_strict" and full.name == "corum_full"
 

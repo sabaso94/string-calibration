@@ -248,8 +248,17 @@ def fig4_fix(tables: dict) -> plt.Figure:
                     rows.append((f"{label}, {version}", r.iloc[0], VERSION_COLORS[version]))
         _forest(ax, rows, "Odds ratio, little- vs well-studied")
         shipped = str(rep.get("accepted", "")) == "True"
-        ax.set_title(f"{names.get(target, target)}: {'shipped' if shipped else 'not shipped'}", loc="left", fontsize=9.5)
-    fig.text(0.01, 0.01, "Grey: before the correction. Blue: after. Held-out proteins were not used to fit it.",
+        try:
+            err = f"{float(rep['abs_error_before']):.3f} → {float(rep['abs_error_after']):.3f}"
+        except (KeyError, ValueError):
+            err = "n/a"
+        check = refs.get(rep.get("absolute_check", ""), rep.get("absolute_check", ""))
+        ax.text(0.0, 1.02, f"{check.split(' (')[0]} calibration error {err}", transform=ax.transAxes, ha="left", va="bottom",
+                fontsize=7.5, color=TEXT_2)
+        ax.set_title(f"{names.get(target, target)}: {'shipped' if shipped else 'not shipped'}", loc="left",
+                     fontsize=9.5, pad=16)
+    fig.text(0.01, 0.01, "Grey: before the correction. Blue: after. Held-out rows: pairs of proteins left out of the "
+             "fit (5-fold split). Second-reference rows: parameters fitted on all proteins of the fit reference.",
              fontsize=7.5, color=TEXT_2)
     fig.tight_layout(rect=(0, 0.05, 1, 1))
     return fig
@@ -298,7 +307,10 @@ def results_md(tables: dict) -> str:
             out += [f"### `{aid}`", ""]
             out.append(f"Reference `{counts.get('reference', counts.get('9606_reference', ''))}`; "
                        f"score `{counts.get('score', 'channel scores')}`; fit status: {counts.get('fit_status', '')}.")
-            out += ["", "Odds ratios:", "", _md_table(t["or"]), "AUROC:", "", _md_table(t["auroc"]),
+            rel = t["reliability"]
+            rel = rel[rel.drawn.astype(bool)].drop(columns=["drawn"]) if len(rel) else rel
+            out += ["", "Odds ratios:", "", _md_table(t["or"]), "Reliability curve:", "", _md_table(rel),
+                    "AUROC:", "", _md_table(t["auroc"]),
                     "Below-150 group:", "", _md_table(t["below150"]),
                     "<details><summary>Counts</summary>", "", _md_table(t["counts"]), "</details>", ""]
     out += ["## The correction", ""]

@@ -37,3 +37,31 @@ def adjusted_file(links: Path, counts: pd.DataFrame, params: Path, out: Path) ->
 
 def write_license(path: Path) -> None:
     Path(path).write_text(LICENSE_DATA)
+
+
+ADJUSTED = {("9606", "functional"): ("9606.protein.links.full", "9606.protein.links.adjusted"),
+            ("4932", "functional"): ("4932.protein.links.full", "4932.protein.links.adjusted"),
+            ("9606", "physical"): ("9606.protein.physical.links.full", "9606.protein.physical.links.adjusted")}
+
+
+def build_release(raw: Path, study: dict[str, Path], params_path: Path, out: Path) -> list[str]:
+    """Write the release assets into ``out``. An adjusted score file is written only for an
+    organism and network whose correction was accepted (non-empty parameters)."""
+    import json
+    import shutil
+
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    params = json.loads(Path(params_path).read_text())
+    counts = {}
+    for org, path in study.items():
+        counts[org] = focused_counts_table(pd.read_csv(path, sep="\t"))
+        counts[org].to_csv(out / f"{org}.focused_counts.tsv", sep="\t", index=False)
+    written = []
+    for (org, net), (src, dst) in ADJUSTED.items():
+        if params.get(org, {}).get(net):
+            adjusted_file(Path(raw) / f"{src}.v12.5.txt.gz", counts[org], params_path, out / f"{dst}.v12.5.txt.gz")
+            written.append(dst)
+    shutil.copy(params_path, out / "fix_params.json")
+    write_license(out / "LICENSE-DATA")
+    return written

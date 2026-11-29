@@ -61,6 +61,9 @@ def recalibrate(df: pd.DataFrame, pubcounts: pd.DataFrame, params_path: Path) ->
     network, groups = _network(df.columns)
     organism = _organism(df)
     params = _params(params_path, organism, network)
+    if not params:
+        print(f"no correction shipped for {organism} {network}; the adjusted score equals the recomputed score",
+              file=sys.stderr)
     counts = pubcounts.set_index("string_protein_id")["focused_count"]
     study = assign_groups(counts)
     proteins = pd.unique(pd.concat([df.protein1, df.protein2]))

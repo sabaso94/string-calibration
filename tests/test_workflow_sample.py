@@ -64,13 +64,17 @@ def test_sample_release_files(sample_run):
          "--config", "run=sample", f"results_dir={sample_run.parent}"],
         check=True, capture_output=True, text=True,
     )
+    import json
+
     rel = sample_run / "release"
-    expected = {"9606.protein.links.adjusted.v12.5.txt.gz", "4932.protein.links.adjusted.v12.5.txt.gz",
-                "9606.protein.physical.links.adjusted.v12.5.txt.gz", "9606.focused_counts.tsv",
-                "4932.focused_counts.tsv", "fix_params.json", "LICENSE-DATA"}
-    assert {p.name for p in rel.iterdir()} == expected
+    params = json.loads((sample_run / "fix_params.json").read_text())
+    names = {("9606", "functional"): "9606.protein.links.adjusted.v12.5.txt.gz",
+             ("4932", "functional"): "4932.protein.links.adjusted.v12.5.txt.gz",
+             ("9606", "physical"): "9606.protein.physical.links.adjusted.v12.5.txt.gz"}
+    # Final review I4: an adjusted file ships only where a correction was accepted.
+    adjusted = {name for (org, net), name in names.items() if params.get(org, {}).get(net)}
+    expected = adjusted | {"9606.focused_counts.tsv", "4932.focused_counts.tsv", "fix_params.json", "LICENSE-DATA"}
+    assert {p.name for p in rel.iterdir() if not p.name.startswith(".snakemake")} == expected
     counts = pd.read_csv(rel / "9606.focused_counts.tsv", sep="\t")
     assert list(counts.columns) == ["string_protein_id", "focused_count"]
-    adjusted = pd.read_csv(rel / "4932.protein.links.adjusted.v12.5.txt.gz", sep="\t")
-    assert adjusted.columns[-1] == "adjusted_combined_score"
     assert "STRING" in (rel / "LICENSE-DATA").read_text() and "CC BY 4.0" in (rel / "LICENSE-DATA").read_text()

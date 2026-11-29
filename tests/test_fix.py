@@ -207,3 +207,58 @@ def test_run_fix_without_targets_ships_nothing():
     fit = _synthetic_prepared(1)
     out = run_fix(fit, fit, fit, FUNCTIONAL_GROUPS, [], reps=5)
     assert out["params"] == {} and "no correction" in out["report"]["outcome"]
+
+
+def test_correction_targets_depth_matched_gap():
+    """Final review C1: little-studied pairs sit mostly in the shallow depth bin, and depth raises
+    confirmation; the correction must remove the depth-matched gap, not the plain one."""
+    rng = np.random.default_rng(11)
+    n = 400_000
+    group = rng.choice([0, 1, 2], size=n, p=[0.25, 0.5, 0.25]).astype(np.int8)
+    p_shallow = np.where(group == 0, 0.8, np.where(group == 1, 0.4, 0.1))
+    depth = np.where(rng.random(n) < p_shallow, 0, rng.integers(1, 3, n)).astype(np.int8)
+    score = rng.integers(150, 1000, n).astype(np.int16)
+    true = rng.random(n) < _sigmoid(_logit(score / 1000) + 0.8 * depth + 0.7 * (group == 0))
+    before = fit_same_score(cells(score, true, group, depth), "group", "typical", True)["little"]
+    assert before > 1.6
+    params = fit_correction(score, true, group, depth)
+    a, b = params["little"]
+    fixed = score.astype(float) / 1000
+    m = group == 0
+    fixed[m] = _sigmoid(a + b * _logit(np.clip(fixed[m], 0.15, 0.999)))
+    fixed = np.clip(np.floor(fixed * 1000), 150, 999).astype(np.int16)
+    after = fit_same_score(cells(fixed, true, group, depth), "group", "typical", True)["little"]
+    assert 0.9 <= after <= 1.1
+
+
+def test_fit_correction_refuses_flat_slope():
+    """Final review I8: a channel score that does not rank pairs cannot be mapped between groups."""
+    rng = np.random.default_rng(5)
+    n = 50_000
+    group = rng.choice([0, 1, 2], size=n).astype(np.int8)
+    score = rng.integers(150, 1000, n).astype(np.int16)
+    true = rng.random(n) < 0.2  # unrelated to the score
+    from mpn.calibration import FitFailed
+
+    with pytest.raises(FitFailed):
+        fit_correction(score, true, group)
+
+
+def test_run_fix_reports_mapping_and_group_sizes():
+    """Final review I8: the report shows what the correction does at fixed scores and how many pairs it rests on."""
+    from mpn.fix import run_fix
+
+    fit, second = _synthetic_prepared(1), _synthetic_prepared(2)
+    rep = run_fix(fit, second, second, FUNCTIONAL_GROUPS, ["textmining"], reps=5, seed=3)["report"]
+    assert rep["mapped_textmining_little"].startswith("150→")
+    assert len(rep["mapped_textmining_little"].split(", ")) == 4
+    assert int(rep["pairs_textmining_little"]) > 0
+
+
+def test_run_fix_drops_target_that_cannot_be_fitted():
+    from mpn.fix import run_fix
+
+    fit = _synthetic_prepared(1)
+    out = run_fix(fit, fit, fit, FUNCTIONAL_GROUPS, ["textmining", "fusion"], reps=5, seed=3)
+    assert "fusion" in out["report"]["targets_not_fitted"]
+    assert "fusion" not in out["params"] and "fusion" not in out["rejected"]

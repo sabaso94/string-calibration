@@ -29,6 +29,7 @@ from mpn.scores import SCORE_FLOOR, recombine
 ANCHOR = "typical"
 IDENTITY = (0.0, 1.0)
 KEGG_TOLERANCE = 0.005
+MIN_SLOPE = 0.25
 _EPS = 1e-9
 
 
@@ -54,9 +55,22 @@ def _sigmoid(x: np.ndarray) -> np.ndarray:
     return 1 / (1 + np.exp(-x))
 
 
-def fit_correction(channel_score: np.ndarray, true: np.ndarray, group: np.ndarray) -> dict[str, tuple[float, float]]:
-    """group -> (alpha, beta) mapping each group's curve onto the typical group's."""
-    c = cells(channel_score, true, group, np.zeros(len(channel_score), dtype=np.int8))
+def fit_correction(channel_score: np.ndarray, true: np.ndarray, group: np.ndarray,
+                   depth: np.ndarray | None = None) -> dict[str, tuple[float, float]]:
+    """group -> (alpha, beta) mapping each group's curve onto the typical group's.
+
+    With ``depth`` (depth-bin codes), the GLM also has depth-bin main effects,
+    so the correction removes the depth-matched gap the headline measures; only
+    the group terms are applied. A fit that does not converge, separates, or
+    whose common slope ``b`` is below ``MIN_SLOPE`` raises ``FitFailed``: a
+    score that barely ranks pairs cannot be mapped from one group to another.
+    """
+    import warnings
+
+    from statsmodels.tools.sm_exceptions import ConvergenceWarning, PerfectSeparationWarning
+
+    d = np.zeros(len(channel_score), dtype=np.int8) if depth is None else depth
+    c = cells(channel_score, true, group, d)
     c = c[c.group.isin(["little", "typical", "well"]) & (c.n > 0)]
     others = [g for g in ("little", "well") if c.loc[c.group == g, "n"].sum() > 0]
     if c.loc[c.group == ANCHOR, "n"].sum() <= 0:
@@ -64,12 +78,24 @@ def fit_correction(channel_score: np.ndarray, true: np.ndarray, group: np.ndarra
     ls = _logit(np.clip(c["score"].to_numpy() / 1000, *CLIP))
     cols = [np.ones(len(c)), ls]
     for g in others:
-        d = (c.group == g).to_numpy(dtype=float)
-        cols += [d, d * ls]
+        dg = (c.group == g).to_numpy(dtype=float)
+        cols += [dg, dg * ls]
+    for bin_label in ("2-3", "4+"):
+        col = (c.depth == bin_label).to_numpy(dtype=float)
+        if col.any() and not col.all():
+            cols.append(col)
     X = np.column_stack(cols)
-    res = sm.GLM((c.k / c.n).to_numpy(), X, family=sm.families.Binomial(), freq_weights=c.n.to_numpy()).fit()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", PerfectSeparationWarning)
+        warnings.simplefilter("error", ConvergenceWarning)
+        try:
+            res = sm.GLM((c.k / c.n).to_numpy(), X, family=sm.families.Binomial(), freq_weights=c.n.to_numpy()).fit()
+        except (PerfectSeparationWarning, ConvergenceWarning, np.linalg.LinAlgError, ValueError) as err:
+            raise FitFailed(str(err)) from err
     p = np.asarray(res.params)
     b = p[1]
+    if not np.all(np.isfinite(p)) or b < MIN_SLOPE:
+        raise FitFailed(f"common slope {b:.3f} below {MIN_SLOPE}: the score does not rank pairs well enough")
     out = {ANCHOR: IDENTITY}
     for k, g in enumerate(others):
         cg, dg = p[2 + 2 * k], p[3 + 2 * k]
@@ -200,7 +226,7 @@ def fit_params(prep, targets: list[str], base: np.ndarray, mask: np.ndarray) -> 
         else:
             raw = prep.pairs.score[f"ch_{t}"][mask]
             s = np.where(raw >= SCORE_FLOOR, raw, 0).astype(np.int16)
-        out[t] = fit_correction(s, prep.pairs.true[mask], prep.group[mask])
+        out[t] = fit_correction(s, prep.pairs.true[mask], prep.group[mask], prep.depth[mask])
     return out
 
 
@@ -243,6 +269,27 @@ def run_fix(fit, second, check, network_groups, targets: list[str], drop_fit=(),
     labels = _labels(fit)
     everything = np.ones(len(fit.pairs), dtype=bool)
     base = recombined(fit, ch_groups, {}, labels, everything, drop_fit)
+
+    # Targets whose correction cannot be fitted on all pairs are dropped before cross-fitting.
+    params, failed = {}, []
+    for t in targets:
+        try:
+            params.update(fit_params(fit, [t], base, everything))
+        except FitFailed as err:
+            failed.append(f"{t} ({err})")
+    targets = [t for t in targets if t in params]
+    report["targets_not_fitted"] = "; ".join(failed) or "none"
+    report["targets"] = ",".join(targets) or "none"
+    if not targets:
+        report["outcome"] = "no target could be fitted: no correction"
+        return {"params": {}, "rejected": {}, "or": pd.DataFrame(), "reliability": pd.DataFrame(), "report": report}
+    for t, p in params.items():
+        own = base if t == "combined" else fit.pairs.score[f"ch_{t}"]
+        for g in ("little", "well"):
+            report[f"pairs_{t}_{g}"] = int(np.count_nonzero((own >= SCORE_FLOOR) & (labels == g)))
+            grid = np.array([150, 400, 700, 900], dtype=np.int16)
+            mapped = _apply(grid, {g: p[g]}, np.array([g] * 4, dtype=object))
+            report[f"mapped_{t}_{g}"] = ", ".join(f"{a}→{b}" for a, b in zip(grid, mapped))
     folds = protein_folds(fit.pairs.proteins, k, seed)
     after = np.zeros(len(fit.pairs), dtype=np.int16)
     tested = np.zeros(len(fit.pairs), dtype=bool)
@@ -254,8 +301,6 @@ def run_fix(fit, second, check, network_groups, targets: list[str], drop_fit=(),
         tested |= test
     report["held_out_pairs"] = int(tested.sum())
     report["cross_fold_pairs_dropped"] = int((~tested).sum())
-
-    params = fit_params(fit, targets, base, everything)
 
     def apply(prep, drop):
         lab = _labels(prep)

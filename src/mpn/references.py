@@ -242,8 +242,9 @@ def load_corum(path: Path, table: dict, strict_exclude: set[frozenset[str]] | No
 
     The human file has no orthology-inferred complexes (every complex lists a
     purification method and human subunits only), so that exclusion counts 0.
-    In strict mode, pairs that also share a Complex Portal or GO complex are
-    recorded in ``excluded_pairs`` and removed from grading downstream.
+    In strict mode, every eligible pair (both proteins in CORUM) that shares a
+    Complex Portal or GO complex is recorded in ``excluded_pairs`` and removed
+    from grading downstream, whether or not CORUM itself links the pair.
     """
     df = pd.read_csv(path, sep="\t", dtype=str)
     raw = {
@@ -254,7 +255,8 @@ def load_corum(path: Path, table: dict, strict_exclude: set[frozenset[str]] | No
     ref = _build("corum_full", 9606, "physical", "independent", raw, table, COMPLEX_MIN, None, excluded)
     if strict_exclude is None:
         return ref
-    pairs = complex_pairs(ref) & set(strict_exclude)
+    members = set().union(*ref.sets.values()) if ref.sets else set()
+    pairs = {p for p in strict_exclude if len(p) == 2 and p <= members}
     return Reference("corum_strict", ref.organism, ref.network, ref.label, ref.sets, ref.excluded, ref.mapping,
                      frozenset(pairs))
 

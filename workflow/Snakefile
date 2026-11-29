@@ -218,58 +218,18 @@ rule results_md:
 
 # ------------------------------------------------------------------- release
 
-REL = RES / "release"
-ADJUSTED = {"9606.protein.links.adjusted": ("9606", "links.full"),
-            "4932.protein.links.adjusted": ("4932", "links.full"),
-            "9606.protein.physical.links.adjusted": ("9606", "physical.links.full")}
-
 
 rule release:
-    """Release assets; attached to a GitHub release by hand, never committed."""
+    """Release assets; attached to a GitHub release by hand, never committed. An adjusted
+    score file is written only where a correction was accepted."""
     input:
-        [REL / f"{name}.v12.5.txt.gz" for name in ADJUSTED],
-        [REL / f"{org}.focused_counts.tsv" for org in ORGANISMS],
-        REL / "fix_params.json",
-        REL / "LICENSE-DATA",
-
-
-rule release_counts:
-    input:
-        RES / "study" / "{org}.tsv",
-    output:
-        REL / "{org}.focused_counts.tsv",
-    run:
-        import pandas as pd
-        from mpn.release import focused_counts_table
-
-        focused_counts_table(pd.read_csv(input[0], sep="\t")).to_csv(output[0], sep="\t", index=False)
-
-
-rule release_adjusted:
-    input:
-        links=lambda w: DATA / f"{ADJUSTED[w.name][0]}.protein.{ADJUSTED[w.name][1]}.v12.5.txt.gz",
-        counts=lambda w: REL / f"{ADJUSTED[w.name][0]}.focused_counts.tsv",
+        study=[RES / "study" / f"{org}.tsv" for org in ORGANISMS],
         params=RES / "fix_params.json",
+        links=[DATA / f"{org}.protein.{kind}.v12.5.txt.gz" for org, kind in
+               (("9606", "links.full"), ("4932", "links.full"), ("9606", "physical.links.full"))],
     output:
-        REL / "{name}.v12.5.txt.gz",
-    wildcard_constraints:
-        name="|".join(n.replace(".", r"\.") for n in ADJUSTED),
+        directory(RES / "release"),
     run:
-        import pandas as pd
-        from mpn.release import adjusted_file
+        from mpn.release import build_release
 
-        adjusted_file(input.links, pd.read_csv(input.counts, sep="\t"), input.params, output[0])
-
-
-rule release_meta:
-    input:
-        RES / "fix_params.json",
-    output:
-        params=REL / "fix_params.json",
-        licence=REL / "LICENSE-DATA",
-    run:
-        import shutil
-        from mpn.release import write_license
-
-        shutil.copy(input[0], output.params)
-        write_license(output.licence)
+        build_release(DATA, {str(o): RES / "study" / f"{o}.tsv" for o in ORGANISMS}, input.params, output[0])
