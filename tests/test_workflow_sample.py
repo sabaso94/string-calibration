@@ -2,7 +2,6 @@ import subprocess
 from pathlib import Path
 
 import pandas as pd
-import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,17 +20,6 @@ def test_headline_is_predeclared():
 
 def test_database_channel_never_graded():
     assert all("database" not in chans for chans in ANALYSES["channels"].values())
-
-
-@pytest.fixture(scope="module")
-def sample_run(tmp_path_factory):
-    out = tmp_path_factory.mktemp("sample")
-    subprocess.run(
-        ["snakemake", "-s", str(ROOT / "workflow" / "Snakefile"), "--directory", str(ROOT), "-c2", "all_tables",
-         "--config", "run=sample", f"results_dir={out}"],
-        check=True, capture_output=True, text=True,
-    )
-    return out / "sample"
 
 
 def test_sample_pipeline_runs(sample_run):

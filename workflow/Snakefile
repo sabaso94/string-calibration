@@ -177,3 +177,40 @@ rule fix_params:
             org, net = str(FIX[t]["organism"]), FIX[t]["network"]
             merged.setdefault(org, {})[net] = json.load(open(path))
         json.dump(merged, open(output[0], "w"), indent=2, sort_keys=True)
+
+
+# ------------------------------------------------------------------- figures
+
+FIGDIR = Path("figures") if RUN == "full" else RES / "figures"
+DOCDIR = Path("docs") if RUN == "full" else RES / "docs"
+FIGS = ("fig1_kegg", "fig2_headline", "fig3_supporting", "fig4_fix")
+
+
+rule all:
+    input:
+        [FIGDIR / f"{f}.png" for f in FIGS],
+        DOCDIR / "results.md",
+
+
+rule figures:
+    input:
+        rules.all_tables.input,
+        RES / "fix_params.json",
+    output:
+        [FIGDIR / f"{f}.png" for f in FIGS],
+    params:
+        results=str(RES),
+    script:
+        "scripts/figures.py"
+
+
+rule results_md:
+    input:
+        rules.all_tables.input,
+        RES / "fix_params.json",
+    output:
+        DOCDIR / "results.md",
+    params:
+        results=str(RES),
+    script:
+        "scripts/results_md.py"
