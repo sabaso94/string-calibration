@@ -1,0 +1,66 @@
+# Every analysis of the audit, declared before any full-data result was seen.
+#
+# The headline contrast is fixed here: little-studied against well-studied,
+# depth-matched, on the three references marked `headline: true`, each graded
+# on the score named for it in the design (spec sections 6 and 8). Everything
+# else is reported with intervals only; no p-values anywhere.
+
+headline_contrast: {level: little, ref_level: well, depth_matched: true}
+
+references:
+  reactome:          {loader: reactome,        organism: 9606, network: functional}
+  reactome_size200:  {loader: reactome,        organism: 9606, network: functional, hi: 200}
+  kegg_human:        {loader: kegg,            organism: 9606, network: functional}
+  kegg_yeast:        {loader: kegg,            organism: 4932, network: functional}
+  gobp_yeast:        {loader: go_bp,           organism: 4932, network: functional}
+  gobp_yeast_size200: {loader: go_bp,          organism: 4932, network: functional, hi: 200}
+  corum_strict:      {loader: corum_strict,    organism: 9606, network: physical}
+  corum_full:        {loader: corum_full,      organism: 9606, network: physical}
+  cp_human:          {loader: complex_portal,  organism: 9606, network: physical}
+  cp_yeast:          {loader: complex_portal,  organism: 4932, network: physical}
+
+# Channels graded in the channel test. The database channel is left out: STRING
+# imports these references through it, so it would be graded on its own input.
+channels:
+  functional: [neighborhood, fusion, cooccurence, coexpression, experiments, textmining]
+  physical: [experiments, textmining]
+
+analyses:
+  # Headline (study group, depth-matched little vs well).
+  reactome_human:      {kind: group, reference: reactome,     score: no_database, headline: true}
+  corum_strict_human:  {kind: group, reference: corum_strict, score: recomputed,  headline: true}
+  gobp_yeast:          {kind: group, reference: gobp_yeast,   score: recomputed,  headline: true}
+
+  # Absolute calibration check against STRING's own benchmark (figure 1).
+  kegg_human:          {kind: group, reference: kegg_human, score: no_database}
+  kegg_yeast:          {kind: group, reference: kegg_yeast, score: no_database}
+
+  # Supporting test 1: is a text-mining score as reliable as an experimental one?
+  channels_reactome_human:     {kind: channel, reference: reactome,     ref_level: experiments}
+  channels_corum_strict_human: {kind: channel, reference: corum_strict, ref_level: experiments}
+  channels_gobp_yeast:         {kind: channel, reference: gobp_yeast,   ref_level: experiments}
+  channels_kegg_human:         {kind: channel, reference: kegg_human,   ref_level: experiments}
+  channels_kegg_yeast:         {kind: channel, reference: kegg_yeast,   ref_level: experiments}
+
+  # Per-channel study-group drift on the headline references (input to the fix).
+  group_by_channel_reactome_human:     {kind: group_by_channel, reference: reactome}
+  group_by_channel_corum_strict_human: {kind: group_by_channel, reference: corum_strict}
+  group_by_channel_gobp_yeast:         {kind: group_by_channel, reference: gobp_yeast}
+
+  # Supporting test 2: is the yeast physical score as reliable as the human one?
+  yeast_vs_human_cp:   {kind: organism, references: [cp_human, cp_yeast], score: no_database, ref_level: "9606"}
+
+  # Supplementary: both proteins' study groups (3x3 grid, as 6 unordered cells).
+  grid_reactome_human:     {kind: grid, reference: reactome,     score: no_database}
+  grid_corum_strict_human: {kind: grid, reference: corum_strict, score: recomputed}
+  grid_gobp_yeast:         {kind: grid, reference: gobp_yeast,   score: recomputed}
+
+  # Sensitivity runs (docs/results.md).
+  sens_raw_reactome_human:      {kind: group, reference: reactome,           score: no_database, counts: raw, sensitivity: true}
+  sens_raw_corum_strict_human:  {kind: group, reference: corum_strict,       score: recomputed,  counts: raw, sensitivity: true}
+  sens_raw_gobp_yeast:          {kind: group, reference: gobp_yeast,         score: recomputed,  counts: raw, sensitivity: true}
+  sens_size200_reactome_human:  {kind: group, reference: reactome_size200,   score: no_database, sensitivity: true}
+  sens_size200_gobp_yeast:      {kind: group, reference: gobp_yeast_size200, score: recomputed,  sensitivity: true}
+  sens_corum_full_human:        {kind: group, reference: corum_full,         score: recomputed,  sensitivity: true}
+  sens_nodb_corum_strict_human: {kind: group, reference: corum_strict,       score: no_database, sensitivity: true}
+  sens_nodb_gobp_yeast:         {kind: group, reference: gobp_yeast,         score: no_database, sensitivity: true}
