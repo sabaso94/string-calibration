@@ -1,0 +1,41 @@
+from pathlib import Path
+
+from mpn.download import ensure, load_manifest, verify
+
+configfile: "config/config.yaml"
+
+RAW = Path(config["raw_dir"])
+RUN = config["run"]
+MANIFEST = load_manifest(config["manifest"]).set_index("file")
+RAW_FILES = list(MANIFEST.index)
+
+wildcard_constraints:
+    file="|".join(RAW_FILES).replace(".", r"\."),
+
+
+rule downloads:
+    """Every input present in data/raw."""
+    input:
+        [RAW / f for f in RAW_FILES],
+
+
+rule download_file:
+    """Fetch one input. Files already present are never scheduled, and the
+    output is write-protected, so a failed fetch cannot remove other inputs."""
+    output:
+        protected(RAW / "{file}"),
+    run:
+        row = MANIFEST.loc[wildcards.file]
+        ensure(Path(output[0]), row.url, row.sha256)
+
+
+rule verify_inputs:
+    """Check every pinned input against the manifest before any analysis."""
+    input:
+        [RAW / f for f in RAW_FILES],
+    output:
+        touch(f"results/{RUN}/inputs.verified"),
+    run:
+        for f, row in MANIFEST.iterrows():
+            if row.sha256 != "-":
+                verify(RAW / f, row.sha256)

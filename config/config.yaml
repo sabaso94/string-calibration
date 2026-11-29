@@ -1,0 +1,27 @@
+# Versions, organisms and every fixed constant of the audit (see GLOSSARY.md).
+string_version: "12.5"
+taxa: {human: 9606, yeast: 4932}
+g2p_taxa: {9606: 9606, 4932: 559292}   # gene2pubmed files yeast under S288C, 559292
+
+raw_dir: data/raw
+manifest: config/manifest.tsv
+run: full          # "full" reads data/raw; "sample" reads tests/data (CI)
+
+prior: 0.041
+score_floor: 150
+set_size: {lo: 3, hi: 100, sensitivity_hi: 200}   # pathway and term references only
+complex_min_size: 2                               # complexes: a dimer is one true pair
+focused_max_genes: 100
+
+study_groups: {little: 0.25, typical: 0.50, well: 0.25}
+depth_bins: ["1", "2-3", "4+"]
+reliability_edges: [150, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
+min_bin_pairs: 100
+
+bootstrap: {reps: 1000, seed: 20261201, interval: 0.95}
+folds: {k: 5, seed: 20261201}
+
+# KEGG "Global and overview maps" (011xx, 012xx) are dropped by prefix.
+kegg_overview_prefixes: ["011", "012"]
+# Maps that group genes by gene family rather than by a shared process.
+kegg_excluded_maps: ["04740", "04742", "04080", "04060", "04061", "02010"]
