@@ -216,6 +216,47 @@ rule results_md:
         "scripts/results_md.py"
 
 
+# --------------------------------------------------------------- prospective
+
+PROSPECTIVE = config["prospective"]
+
+
+rule prospective_tables:
+    """STRING v11.5 graded on screens it imported only later (full run only)."""
+    input:
+        [RAW / f for f in PROSPECTIVE["files"].values()],
+        ok=verified,
+    output:
+        [RES / "prospective" / f"{t}.tsv" for t in ("or", "reliability", "counts")],
+    params:
+        raw=str(RAW),
+        cfg=PROSPECTIVE,
+        max_genes=config["focused_max_genes"],
+        set_size=config["set_size"],
+        reps=config["sample_reps"] if SAMPLE else config["bootstrap"]["reps"],
+        seed=config["bootstrap"]["seed"],
+    script:
+        "scripts/prospective.py"
+
+
+rule prospective:
+    input:
+        fig=FIGDIR / "fig5_prospective.png",
+        md=DOCDIR / "prospective.md",
+
+
+rule prospective_report:
+    input:
+        rules.prospective_tables.output,
+    output:
+        fig=FIGDIR / "fig5_prospective.png",
+        md=DOCDIR / "prospective.md",
+    params:
+        results=str(RES),
+    script:
+        "scripts/prospective_report.py"
+
+
 # ------------------------------------------------------------------- release
 
 

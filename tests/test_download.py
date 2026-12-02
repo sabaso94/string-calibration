@@ -15,6 +15,16 @@ EXPECTED_INPUTS = [
         for kind in ("links.full", "physical.links.full", "info", "aliases")
     ),
     "combine_subscores.v2.py.txt",
+    # The prospective check (docs/prospective-design.md).
+    "9606.protein.links.full.v11.5.txt.gz",
+    "9606.protein.aliases.v11.5.txt.gz",
+    "opencell-protein-interactions.csv",
+    "BioPlex_3.0_293T_DirectedEdges.tsv",
+    "BioPlex_3p0_293T_baitList.tsv",
+    "BioPlex_2p0_293T_baitList.tsv",
+    "BioPlex_293T_Network_10K_Dec_2019.tsv",
+    "BioPlex_interactionList_v4a.tsv",
+    "9606-HEK293_Geiger_2012.txt",
     "UniProt2Reactome.txt",
     "corum_humanComplexes.txt",
     "complexportal_9606.tsv",

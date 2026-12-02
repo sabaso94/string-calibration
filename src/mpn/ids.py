@@ -46,13 +46,19 @@ def _first_listed(rows: pd.DataFrame) -> IdTable:
     return IdTable(first.to_dict(), counts.index[counts > 1])
 
 
-def uniprot_to_string(aliases: pd.DataFrame) -> IdTable:
-    return _first_listed(_rows_from(aliases, ["UniProt_AC"]))
+def uniprot_to_string(aliases: pd.DataFrame, sources: Iterable[str] = ("UniProt_AC",)) -> IdTable:
+    return _first_listed(_rows_from(aliases, sources))
 
 
-def entrez_to_string(aliases: pd.DataFrame) -> IdTable:
-    rows = _rows_from(aliases, GENEID_SOURCES)
+def entrez_to_string(aliases: pd.DataFrame, sources: Iterable[str] = GENEID_SOURCES) -> IdTable:
+    rows = _rows_from(aliases, sources)
     return _first_listed(rows[rows.alias.astype(str).str.fullmatch(r"\d+")])
+
+
+def ensg_to_string(aliases: pd.DataFrame, sources: Iterable[str] = ("Ensembl_gene",)) -> IdTable:
+    """Ensembl gene IDs (ENSG...) -> STRING ID."""
+    rows = _rows_from(aliases, sources)
+    return _first_listed(rows[rows.alias.astype(str).str.fullmatch(r"ENSG\d+")])
 
 
 def sgd_to_string(aliases: pd.DataFrame) -> IdTable:
@@ -66,9 +72,9 @@ def sgd_to_string(aliases: pd.DataFrame) -> IdTable:
     return table
 
 
-def geneids(aliases: pd.DataFrame) -> dict[str, list[int]]:
+def geneids(aliases: pd.DataFrame, sources: Iterable[str] = GENEID_SOURCES) -> dict[str, list[int]]:
     """STRING ID -> its numeric NCBI Gene IDs."""
-    rows = _rows_from(aliases, GENEID_SOURCES)
+    rows = _rows_from(aliases, sources)
     rows = rows[rows.alias.astype(str).str.fullmatch(r"\d+")]
     out: dict[str, list[int]] = {}
     for protein, alias in zip(rows.protein, rows.alias):

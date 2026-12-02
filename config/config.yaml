@@ -29,3 +29,19 @@ kegg_excluded_maps: ["04740", "04742", "04080", "04060", "04061", "02010"]
 # CI and the sample-file run use fewer bootstrap replicates.
 sample_reps: 30
 results_dir: results
+
+# Prospective check (docs/prospective-design.md): STRING v11.5 graded on screens imported in v12.0.
+prospective:
+  pmid_max: 32600000        # PubMed IDs assigned up to 1 July 2020
+  files:
+    links: 9606.protein.links.full.v11.5.txt.gz
+    aliases: 9606.protein.aliases.v11.5.txt.gz
+    gene2pubmed: gene2pubmed.gz
+    reactome: UniProt2Reactome.txt
+    opencell: opencell-protein-interactions.csv
+    bioplex_directed: BioPlex_3.0_293T_DirectedEdges.tsv
+    bioplex_baits_new: BioPlex_3p0_293T_baitList.tsv
+    bioplex_baits_old: BioPlex_2p0_293T_baitList.tsv
+    bioplex_network: BioPlex_293T_Network_10K_Dec_2019.tsv
+    bioplex_old_pairs: BioPlex_interactionList_v4a.tsv
+    paxdb: 9606-HEK293_Geiger_2012.txt

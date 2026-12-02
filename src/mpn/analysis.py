@@ -36,7 +36,7 @@ from mpn.calibration import (
     pair_weights,
     reliability,
 )
-from mpn.ids import entrez_to_string, geneids, sgd_to_string, uniprot_to_string
+from mpn.ids import GENEID_SOURCES, entrez_to_string, geneids, sgd_to_string, uniprot_to_string
 from mpn.pairs import Pairs, build_pairs
 from mpn.references import (
     Reference,
@@ -88,9 +88,10 @@ def score_table(links_path: Path, network: str) -> pd.DataFrame:
     return out
 
 
-def study_table(aliases: pd.DataFrame, g2p: pd.DataFrame, g2p_taxid: int, max_genes: int = 100) -> pd.DataFrame:
+def study_table(aliases: pd.DataFrame, g2p: pd.DataFrame, g2p_taxid: int, max_genes: int = 100,
+                geneid_sources=GENEID_SOURCES) -> pd.DataFrame:
     """Per protein with a Gene ID: focused and raw counts and both study groups."""
-    gids = geneids(aliases)
+    gids = geneids(aliases, geneid_sources)
     focused = protein_counts(gids, focused_counts(g2p, g2p_taxid, max_genes))
     raw = protein_counts(gids, raw_counts(g2p, g2p_taxid))
     out = pd.DataFrame({"focused": focused, "raw": raw.reindex(focused.index)})

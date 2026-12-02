@@ -11,7 +11,8 @@ The combination rule follows STRING's own ``combine_subscores.v2.py``
 4. the prior is added back exactly once, (1 - prod)(1 - p) + p, and the result
    is truncated to an integer on the 0-1000 scale.
 
-The homology column is read but, as in STRING's script, not used.
+The homology column is not used for v12 files. Releases before v12 scale the
+co-occurrence and text-mining channels by 1 - homology (``homology=True``).
 """
 
 from __future__ import annotations
@@ -41,6 +42,8 @@ PHYSICAL_GROUPS: tuple[tuple[str, ...], ...] = (
     ("textmining", "textmining_transferred"),
 )
 DATABASE = ("database", "database_transferred")
+# Channels that releases before v12 scale by 1 - homology.
+HOMOLOGY_SCALED = ("cooccurence", "textmining")
 
 # STRING truncates with int(x * 1000); the epsilon keeps exact values such as
 # 0.9 from truncating to 899 through floating-point error.
@@ -64,17 +67,23 @@ def _prior_away(scores: np.ndarray) -> np.ndarray:
     return (s - PRIOR) / (1.0 - PRIOR)
 
 
-def recombine(df: pd.DataFrame, groups, drop: tuple[str, ...] = ()) -> np.ndarray:
+def recombine(df: pd.DataFrame, groups, drop: tuple[str, ...] = (), homology: bool = False) -> np.ndarray:
     """Combined score (int16, 0-1000 scale) from the channel columns of ``df``.
 
-    Columns named in ``drop`` count as 0.
+    Columns named in ``drop`` count as 0. With ``homology`` (STRING releases
+    before v12), the co-occurrence and text-mining channels are scaled by
+    1 - homology after their prior is removed.
     """
     one_minus = np.ones(len(df))
     for group in groups:
+        part = np.ones(len(df))
         for col in group:
             if col in drop:
                 continue
-            one_minus *= 1.0 - _prior_away(df[col].to_numpy(dtype=np.float64))
+            part *= 1.0 - _prior_away(df[col].to_numpy(dtype=np.float64))
+        if homology and group[0] in HOMOLOGY_SCALED:
+            part = 1.0 - (1.0 - part) * (1.0 - df["homology"].to_numpy(dtype=np.float64) / 1000.0)
+        one_minus *= part
     combined = (1.0 - one_minus) * (1.0 - PRIOR) + PRIOR
     return np.floor(combined * 1000 + _EPS).astype(np.int16)
 

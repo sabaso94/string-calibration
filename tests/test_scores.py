@@ -58,3 +58,15 @@ def test_drop_columns_count_as_zero():
     assert recombine(df, FUNCTIONAL_GROUPS, drop=("textmining",))[0] == recombine(
         _row(experiments=700), FUNCTIONAL_GROUPS
     )[0]
+
+
+def test_recombine_homology_scales_cooccurrence_and_textmining():
+    cols = [c for g in FUNCTIONAL_GROUPS for c in g]
+    df = pd.DataFrame({c: [0, 0] for c in cols} | {"homology": [500, 500]})
+    df.loc[0, "textmining"] = 800
+    df.loc[1, "experiments"] = 800
+    plain = recombine(df, FUNCTIONAL_GROUPS)
+    scaled = recombine(df, FUNCTIONAL_GROUPS, homology=True)
+    assert plain.tolist() == [800, 800]
+    # text mining: (0.8 - 0.041) / 0.959 * 0.5 * 0.959 + 0.041 = 0.4205; experiments unchanged
+    assert scaled.tolist() == [420, 800]

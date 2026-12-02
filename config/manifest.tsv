@@ -18,3 +18,12 @@ go-basic.obo	https://release.geneontology.org/2026-08-05/ontology/go-basic.obo	b
 kegg_hsa_pathway.tsv	https://rest.kegg.jp/link/hsa/pathway	-
 kegg_sce_pathway.tsv	https://rest.kegg.jp/link/sce/pathway	-
 gene2pubmed.gz	https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2pubmed.gz	5adce9903b3940f4f49c111414cc2040ff3cf225099bb7c9a83801d17c0c27d8
+9606.protein.links.full.v11.5.txt.gz	https://stringdb-downloads.org/download/protein.links.full.v11.5/9606.protein.links.full.v11.5.txt.gz	874ff90c325a91caef22d34434dcb06c7643def248d556aadb71ca75900a7576
+9606.protein.aliases.v11.5.txt.gz	https://stringdb-downloads.org/download/protein.aliases.v11.5/9606.protein.aliases.v11.5.txt.gz	130e2a1018c559e8c41959b4f8fe703d35bf78aeea784be9d19da7a9f287fd47
+opencell-protein-interactions.csv	https://opencell.sf.czbiohub.org/data/datasets/opencell-protein-interactions.csv	a9422ca12b8b5fce52439f247a7439fbc693cb34b4ca45ced597aa02d267e376
+BioPlex_3.0_293T_DirectedEdges.tsv	https://bioplex.hms.harvard.edu/data/BioPlex_3.0_293T_DirectedEdges.tsv	2c807b5c2c377465000b542e33a7d9aceeb20bb858842dcf540e3fb6dce54ee3
+BioPlex_3p0_293T_baitList.tsv	https://bioplex.hms.harvard.edu/data/BioPlex_3p0_293T_baitList.tsv	c805dba8bb2b59b9fb8ef48673fcdc8ecb4494fe28388d8a35b4f4c132b5b4d5
+BioPlex_2p0_293T_baitList.tsv	https://bioplex.hms.harvard.edu/data/BioPlex_2p0_293T_baitList.tsv	1f07af3f7c6c0490e933708c0a88be9d9fae7509a1b242616be7eab480697753
+BioPlex_293T_Network_10K_Dec_2019.tsv	https://bioplex.hms.harvard.edu/data/BioPlex_293T_Network_10K_Dec_2019.tsv	5a98def087fc77c7bf07aac79e2553fd64ea1a27a7d0c4617870476f3f120833
+BioPlex_interactionList_v4a.tsv	https://bioplex.hms.harvard.edu/data/BioPlex_interactionList_v4a.tsv	8d0c4cbbcd4efc4bf994aac080ce4a8468bc076c298d13bd4e0269958129c2fd
+9606-HEK293_Geiger_2012.txt	https://pax-db.org/downloads/5.0/datasets/9606/9606-HEK293_Geiger_2012.txt	e2d682bd1098b80a46264179b66ea7546bb0e49e77735a82ca179454a639155e
