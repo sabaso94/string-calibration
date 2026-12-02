@@ -333,7 +333,7 @@ def run_fix(fit, second, check, network_groups, targets: list[str], drop_fit=(),
         "gap_before": acc.gap_before, "gap_after": acc.gap_after,
         "abs_error_before": acc.kegg_error_before, "abs_error_after": acc.kegg_error_after,
         "gap_shrinks": acc.gap_shrinks, "absolute_not_worse": acc.kegg_not_worse, "accepted": acc.passed,
-        "outcome": "accepted: shipped" if acc.passed else "rejected: not shipped",
+        "outcome": "passed both checks" if acc.passed else "failed the checks",
     })
     shipped = {t: {g: list(v) for g, v in p.items()} for t, p in params.items()}
     return {"params": shipped if acc.passed else {}, "rejected": {} if acc.passed else shipped,

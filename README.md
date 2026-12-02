@@ -4,15 +4,17 @@ An independent calibration audit of STRING 12.5 confidence scores for human and 
 
 **The question:** at the same STRING score, are links of little-studied proteins confirmed as often as links of well-studied proteins?
 
-**The answer**, as a [same-score odds ratio](GLOSSARY.md) of little- against well-studied proteins, matched on annotation depth, with 95% protein-level bootstrap intervals:
+**The answer so far**, as a [same-score odds ratio](GLOSSARY.md) of little- against well-studied proteins, matched on annotation depth, with 95% protein-level bootstrap intervals:
 
-- Human functional links, graded on Reactome: At the same STRING score, the odds that a link of a little-studied protein is confirmed by the reference are 3.07 times the odds for a link of a well-studied protein (95% interval 2.66–3.53).
-- Human physical links, graded on CORUM-strict: At the same STRING score, the odds that a link of a little-studied protein is confirmed by the reference are 5.75 times the odds for a link of a well-studied protein (95% interval 3.72–8.03).
-- Yeast functional links, graded on GO biological process: At the same STRING score, the odds that a link of a little-studied protein is confirmed by the reference are 0.76 times the odds for a link of a well-studied protein (95% interval 0.67–0.86).
+- **Human functional links, graded on Reactome.** At the same STRING score, the odds that a link of a little-studied protein is confirmed by the reference are 3.07 times the odds for a link of a well-studied protein (95% interval 2.66–3.53). This result holds in every sensitivity run.
+- **Human physical links, graded on CORUM-strict.** The same ratio is 5.75 (3.72–8.03), but it falls to 1.36 (0.66–2.60) when study is counted with all papers, including large-scale screens.
+- **Yeast functional links, graded on GO biological process.** The ratio is 0.76 (0.67–0.86), and 0.99 (0.87–1.11) when study is counted with all papers.
 
 ![Reliability curves by study group on the three headline references, and the same-score odds ratios](figures/fig2_headline.png)
 
-In human, links of little-studied proteins are confirmed by the reference with higher odds than links of well-studied proteins at the same score; in yeast the difference is smaller and points the other way. Without matching on annotation depth the human ratios are smaller (1.65 on Reactome, 3.35 on CORUM-strict) but in the same direction. Only the Reactome result holds under every sensitivity run (see [Robustness](#robustness)).
+So one of the three declared comparisons shows a stable gap: on Reactome, a human link of a little-studied protein is confirmed more often than its score suggests, relative to a link of a well-studied protein. Without matching on annotation depth the ratio is smaller (1.65) but points the same way. All sensitivity runs are under [Robustness](#robustness).
+
+**What this measures, and what it does not.** The ratio compares a score with a reference, so a gap can come from either side. Reactome covers 8.7% of little-studied human proteins against 78% of well-studied ones, and its curators may read the same papers as STRING's text mining. This audit measures the gap; it does not establish whether the gap lies in the score or in the reference (see [Limitations](#limitations)).
 
 ## Methods in brief
 
@@ -46,17 +48,9 @@ Graded on KEGG, the score without database evidence rises monotonically with the
 
 ![Supporting tests: channels against experiments, and yeast against human](figures/fig3_supporting.png)
 
-### A correction in STRING's own terms
+### An exploratory correction
 
-Where a channel's own score differs between study groups at the same depth, a per-group logistic adjustment maps it onto the typical group's curve (the typical group is left unchanged), and the adjusted channels are recombined with STRING's own rule. It was fitted and tested on disjoint proteins (5-fold split; pairs crossing folds are dropped). It is shipped only if it also narrows the gap on a second reference of the same organism and does not worsen absolute calibration. For human functional links both checks use KEGG, which STRING fits on; for physical links both use human Complex Portal.
-
-- **Human functional** (coexpression, experiments, text mining; fitted on Reactome): on held-out proteins the odds ratio falls from 3.00 to 1.19 (0.97–1.43); on KEGG from 2.17 to 0.88, with KEGG calibration error down from 0.149 to 0.116. Shipped. Co-occurrence was left out because its score does not rank pairs within groups well enough to be mapped.
-- **Human physical** (experiments, text mining; fitted on CORUM-strict): held-out 5.40 to 1.35 (0.75–2.21); human Complex Portal 27.9 to 0.85. Shipped.
-- **Yeast functional**: correcting the three channels one by one and recombining them overshoots (held-out 0.75 to 1.27; KEGG 1.33 to 2.44) and fails both checks. Not shipped.
-
-What each shipped correction does to a score (for example, a human text-mining score of 400 for a pair of little-studied proteins becomes 574) is listed in [docs/results.md](docs/results.md).
-
-![The correction before and after](figures/fig4_fix.png)
+As an exploration, the pipeline also fits a per-group logistic adjustment of each channel's score and recombines the adjusted channels with STRING's own rule, fitted and tested on disjoint proteins (5-fold split). On held-out proteins it narrows the human gaps (Reactome 3.00 to 1.19, 0.97–1.43; CORUM-strict 5.40 to 1.35, 0.75–2.21); in yeast it overshoots and is rejected. It is not offered as a replacement score: it assumes the gap lies in the score, which this audit has not established. Details are in [docs/results.md](docs/results.md).
 
 ## Robustness
 
@@ -77,32 +71,17 @@ The human Reactome gap holds in every run. The CORUM-strict and GO biological pr
 - The references are themselves study-biased (8.7% of little-studied human proteins are in Reactome, against 78% of well-studied ones). Comparisons are matched on annotation depth, which reduces but cannot remove that bias, and depth matching itself changes the ratios noticeably.
 - Publication counts are not cut off at STRING's data freeze.
 - Removing the database channel removes copied pairs from the held-out and in-sample references, but not their influence on how STRING fitted its other channels.
-- The correction's acceptance checks for human links rest on KEGG (in-sample) and human Complex Portal (held-out), not on an independent reference.
-- Network embeddings were not used for the correction: they are computed from the network being audited and would carry its patterns back in.
-
-## Using the adjusted scores
-
-Adjusted score files for human functional and human physical links, the focused publication counts for both organisms and the correction parameters are attached to the GitHub release (CC BY 4.0, crediting STRING). There is no yeast correction, so there is no yeast adjusted file. To adjust a STRING file yourself:
-
-```bash
-uv sync
-uv run mpn-recalibrate --links 9606.protein.links.full.v12.5.txt.gz \
-    --pubcounts 9606.focused_counts.tsv --params fix_params.json --out 9606.adjusted.tsv.gz
-```
-
-The output keeps every STRING column and adds `adjusted_combined_score`. Pairs with a protein missing from the publication counts keep their recomputed score. The tool accepts `protein.links.full` and `protein.physical.links.full` files for human (9606) and yeast (4932); for yeast it says that no correction was shipped and returns the recomputed score.
-
-Human and yeast are built into the pipeline: the organism codes in `workflow/Snakefile`, the reference loaders in `src/mpn/references.py` and `src/mpn/analysis.py`, and the CLI's organism check. Fitting a correction for another organism means adding its references there and to `config/analyses.yaml` and `config/fix.yaml`.
+- Network embeddings were not used for the exploratory correction: they are computed from the network being audited and would carry its patterns back in.
 
 ## Reproduce
 
 ```bash
 uv sync
-uv run snakemake -c16 all fix   # downloads, checks checksums, runs every analysis and the correction, writes figures/ and docs/
+uv run snakemake -c16 all fix   # downloads, checks checksums, runs every analysis and the exploratory correction, writes figures/ and docs/
 uv run pytest                   # unit tests and a run of the whole pipeline on the sample files in tests/data
 ```
 
-STRING 12.5, Reactome 98, Complex Portal (20 November 2026) and GO (5 August 2026) come from versioned downloads and are pinned by SHA-256 in `config/manifest.tsv`; a changed file stops the run before any analysis. gene2pubmed and CORUM have no versioned download: they are pinned to the copies fetched on 29 November 2026, so a fresh download fails the checksum once the upstream file changes. The focused publication counts used here are in the release. KEGG is fetched live and is not pinned. Everything runs on a CPU; once the inputs are downloaded, the full run takes about 10 minutes on 16 cores.
+STRING 12.5, Reactome 98, Complex Portal (20 November 2026) and GO (5 August 2026) come from versioned downloads and are pinned by SHA-256 in `config/manifest.tsv`; a changed file stops the run before any analysis. gene2pubmed and CORUM have no versioned download: they are pinned to the copies fetched on 29 November 2026, so a fresh download fails the checksum once the upstream file changes. KEGG is fetched live and is not pinned. Everything runs on a CPU; once the inputs are downloaded, the full run takes about 10 minutes on 16 cores.
 
 ## Credits and licences
 

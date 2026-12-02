@@ -3032,7 +3032,7 @@ Below-150 group:
 
 ### `4932_functional`
 
-Outcome: rejected: not shipped. Corrected: coexpression,experiments,textmining.
+Outcome: failed the checks. Corrected: coexpression,experiments,textmining.
 
 | stage | version | reference | estimate | lo | hi | skipped |
 |---|---|---|---|---|---|---|
@@ -3070,7 +3070,7 @@ Outcome: rejected: not shipped. Corrected: coexpression,experiments,textmining.
 | gap_shrinks | False |
 | absolute_not_worse | False |
 | accepted | False |
-| outcome | rejected: not shipped |
+| outcome | failed the checks |
 | drifting_channels | coexpression,experiments,textmining |
 | headline_estimate | 0.7638250393137493 |
 | headline_lo | 0.6737066773064573 |
@@ -3081,7 +3081,7 @@ Outcome: rejected: not shipped. Corrected: coexpression,experiments,textmining.
 
 ### `9606_functional`
 
-Outcome: accepted: shipped. Corrected: coexpression,experiments,textmining.
+Outcome: passed both checks. Corrected: coexpression,experiments,textmining.
 
 | stage | version | reference | estimate | lo | hi | skipped |
 |---|---|---|---|---|---|---|
@@ -3119,7 +3119,7 @@ Outcome: accepted: shipped. Corrected: coexpression,experiments,textmining.
 | gap_shrinks | True |
 | absolute_not_worse | True |
 | accepted | True |
-| outcome | accepted: shipped |
+| outcome | passed both checks |
 | drifting_channels | coexpression,cooccurence,experiments,textmining |
 | headline_estimate | 3.07208622102992 |
 | headline_lo | 2.656406730995529 |
@@ -3130,7 +3130,7 @@ Outcome: accepted: shipped. Corrected: coexpression,experiments,textmining.
 
 ### `9606_physical`
 
-Outcome: accepted: shipped. Corrected: experiments,textmining.
+Outcome: passed both checks. Corrected: experiments,textmining.
 
 | stage | version | reference | estimate | lo | hi | skipped |
 |---|---|---|---|---|---|---|
@@ -3164,7 +3164,7 @@ Outcome: accepted: shipped. Corrected: experiments,textmining.
 | gap_shrinks | True |
 | absolute_not_worse | True |
 | accepted | True |
-| outcome | accepted: shipped |
+| outcome | passed both checks |
 | drifting_channels | experiments,textmining |
 | headline_estimate | 5.75438366348206 |
 | headline_lo | 3.719561182302913 |

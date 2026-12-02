@@ -255,7 +255,7 @@ def fig4_fix(tables: dict) -> plt.Figure:
         check = refs.get(rep.get("absolute_check", ""), rep.get("absolute_check", ""))
         ax.text(0.0, 1.02, f"{check.split(' (')[0]} calibration error {err}", transform=ax.transAxes, ha="left", va="bottom",
                 fontsize=7.5, color=TEXT_2)
-        ax.set_title(f"{names.get(target, target)}: {'shipped' if shipped else 'not shipped'}", loc="left",
+        ax.set_title(f"{names.get(target, target)}: {'passed both checks' if shipped else 'failed the checks'}", loc="left",
                      fontsize=9.5, pad=16)
     fig.text(0.01, 0.01, "Grey: before the correction. Blue: after. Held-out rows: pairs of proteins left out of the "
              "fit (5-fold split). Second-reference rows: parameters fitted on all proteins of the fit reference.",
