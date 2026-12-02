@@ -46,7 +46,7 @@ def test_results_md_lists_all_analyses(sample_run):
 
 
 def test_results_md_has_reliability_tables(sample_run):
-    """Final review I7: every analysis's reliability curve (per channel for channel tests) is in results.md."""
+    """Every analysis's reliability curve (per channel for channel tests) is in results.md."""
     tables = load_tables(sample_run)
     md = results_md(tables)
     assert md.count("Reliability curve:") == len(tables["analyses"])
@@ -55,7 +55,7 @@ def test_results_md_has_reliability_tables(sample_run):
 
 
 def test_fig4_states_absolute_check(sample_run):
-    """Spec section 10 (figure 4 'with KEGG unchanged'): each panel states the absolute-check error before and after."""
+    """Each panel states the absolute-check error before and after."""
     tables = load_tables(sample_run)
     fig = fig4_fix(tables)
     texts = " ".join(t.get_text() for ax in fig.axes for t in ax.texts)

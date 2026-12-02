@@ -2,7 +2,7 @@
 #
 # The headline contrast is fixed here: little-studied against well-studied,
 # depth-matched, on the three references marked `headline: true`, each graded
-# on the score named for it in the design (spec sections 6 and 8). Everything
+# on the score named for it. Everything
 # else is reported with intervals only; no p-values anywhere.
 
 headline_contrast: {level: little, ref_level: well, depth_matched: true}

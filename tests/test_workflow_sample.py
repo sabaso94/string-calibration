@@ -71,7 +71,7 @@ def test_sample_release_files(sample_run):
     names = {("9606", "functional"): "9606.protein.links.adjusted.v12.5.txt.gz",
              ("4932", "functional"): "4932.protein.links.adjusted.v12.5.txt.gz",
              ("9606", "physical"): "9606.protein.physical.links.adjusted.v12.5.txt.gz"}
-    # Final review I4: an adjusted file ships only where a correction was accepted.
+    # An adjusted file ships only where a correction was accepted.
     adjusted = {name for (org, net), name in names.items() if params.get(org, {}).get(net)}
     expected = adjusted | {"9606.focused_counts.tsv", "4932.focused_counts.tsv", "fix_params.json", "LICENSE-DATA"}
     assert {p.name for p in rel.iterdir() if not p.name.startswith(".snakemake")} == expected

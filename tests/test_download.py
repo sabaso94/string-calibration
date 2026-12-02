@@ -7,7 +7,7 @@ from mpn.download import ChecksumError, load_manifest, verify
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Every input named in the design (spec section 4), by local file name.
+# Every input, by local file name.
 EXPECTED_INPUTS = [
     *(
         f"{taxid}.protein.{kind}.v12.5.txt.gz"

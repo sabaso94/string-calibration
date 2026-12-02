@@ -1,4 +1,4 @@
-# Where each correction is fitted and how it is checked (spec section 9).
+# Where each correction is fitted and how it is checked.
 # The fit reference is the headline reference of that organism and network;
 # the second reference is another reference of the same organism and network;
 # the absolute check is KEGG for functional links. Physical links have no

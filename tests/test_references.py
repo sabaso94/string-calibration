@@ -188,7 +188,7 @@ def test_corum_strict_records_pairs(tmp_path):
     assert full.excluded_pairs == frozenset()
     assert strict.sets == full.sets == {"1": frozenset({"9606.P1", "9606.P2", "9606.P3"}),
                                         "2": frozenset({"9606.P4", "9606.P5"})}
-    # Spec section 6: every eligible pair sharing a Complex Portal or GO complex is removed from grading.
+    # Every eligible pair sharing a Complex Portal or GO complex is removed from grading.
     assert strict.excluded_pairs == frozenset({frozenset({"9606.P1", "9606.P2"}), frozenset({"9606.P1", "9606.P4"})})
     assert strict.label == full.label == "independent"
     assert strict.name == "corum_strict" and full.name == "corum_full"

@@ -63,7 +63,7 @@ def test_identity_when_params_empty(tmp_path, data_dir, capsys):
     assert list(res.columns) == [*links.columns, "adjusted_combined_score"]
     assert (res.adjusted_combined_score == recombine(links, FUNCTIONAL_GROUPS)).all()
     assert err.strip().splitlines()[-1].startswith("adjusted 0 pairs; ")
-    assert "no correction shipped for 9606 functional" in err  # final review I4
+    assert "no correction shipped for 9606 functional" in err
 
 
 def _textmining_params():

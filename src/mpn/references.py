@@ -2,8 +2,8 @@
 
 Every loader maps identifiers to STRING IDs *before* applying size rules, so
 aliases that collapse onto one STRING protein can never create self-pairs or
-undersized sets. Pathway and term references keep sets of 3-100 proteins
-(spec section 6); complex references keep complexes of at least 2 proteins.
+undersized sets. Pathway and term references keep sets of 3-100 proteins;
+complex references keep complexes of at least 2 proteins.
 Each loader records what it excluded, and why, in ``Reference.excluded``.
 """
 

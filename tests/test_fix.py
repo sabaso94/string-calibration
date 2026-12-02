@@ -210,7 +210,7 @@ def test_run_fix_without_targets_ships_nothing():
 
 
 def test_correction_targets_depth_matched_gap():
-    """Final review C1: little-studied pairs sit mostly in the shallow depth bin, and depth raises
+    """Little-studied pairs sit mostly in the shallow depth bin, and depth raises
     confirmation; the correction must remove the depth-matched gap, not the plain one."""
     rng = np.random.default_rng(11)
     n = 400_000
@@ -232,7 +232,7 @@ def test_correction_targets_depth_matched_gap():
 
 
 def test_fit_correction_refuses_flat_slope():
-    """Final review I8: a channel score that does not rank pairs cannot be mapped between groups."""
+    """A channel score that does not rank pairs cannot be mapped between groups."""
     rng = np.random.default_rng(5)
     n = 50_000
     group = rng.choice([0, 1, 2], size=n).astype(np.int8)
@@ -245,7 +245,7 @@ def test_fit_correction_refuses_flat_slope():
 
 
 def test_run_fix_reports_mapping_and_group_sizes():
-    """Final review I8: the report shows what the correction does at fixed scores and how many pairs it rests on."""
+    """The report shows what the correction does at fixed scores and how many pairs it rests on."""
     from mpn.fix import run_fix
 
     fit, second = _synthetic_prepared(1), _synthetic_prepared(2)
