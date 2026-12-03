@@ -1,0 +1,171 @@
+"""The learned combination on synthetic pairs."""
+
+import numpy as np
+import pandas as pd
+import pytest
+from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
+
+from mpn import learned as ln
+from mpn.calibration import cells, fit_same_score
+from mpn.ids import MappingReport
+from mpn.references import Reference
+from mpn.scores import PRIOR
+
+K = 3
+SEED = 7
+
+
+def _sigmoid(x):
+    return 1 / (1 + np.exp(-x))
+
+
+def _string_rule(channels: np.ndarray) -> np.ndarray:
+    """STRING's combination of channel scores that each carry the prior."""
+    s = (np.maximum(channels / 1000, PRIOR) - PRIOR) / (1 - PRIOR)
+    combined = (1 - np.prod(1 - s, axis=1)) * (1 - PRIOR) + PRIOR
+    return np.floor(combined * 1000 + 1e-9).astype(np.int16)
+
+
+def simulate(n_pairs=40_000, n_proteins=600, little_log_or=0.0, shuffle=False, seed=1):
+    """Pairs with two channels: ``a`` carries the signal, ``b`` is noise that STRING's rule still counts."""
+    rng = np.random.default_rng(seed)
+    prot_group = rng.choice([0, 1, 2], size=n_proteins, p=[0.25, 0.5, 0.25]).astype(np.int8)
+    i, j = rng.integers(0, n_proteins, n_pairs), rng.integers(0, n_proteins, n_pairs)
+    keep = i != j
+    i, j = np.minimum(i, j)[keep], np.maximum(i, j)[keep]
+    x = rng.integers(150, 900, (len(i), 2)).astype(np.float32)
+    group = np.minimum(prot_group[i], prot_group[j])
+    true = rng.random(len(i)) < _sigmoid(-3 + 6 * x[:, 0] / 1000 + little_log_or * (group == 0))
+    if shuffle:
+        true = rng.permutation(true)
+    depth = np.zeros(len(i), dtype=np.int8)
+    return dict(x=x, string=_string_rule(x), true=true, i=i, j=j, group=group, depth=depth, n_proteins=n_proteins)
+
+
+def held_out(s):
+    folds = ln.protein_folds(s["n_proteins"], K, SEED)
+    scores, _ = ln.out_of_fold(s["x"], s["string"], s["true"], s["i"], s["j"], folds, K, SEED)
+    return scores
+
+
+def measures(s, score):
+    return ln.ranking_and_calibration(cells(score, s["true"], s["group"], s["depth"]))
+
+
+def test_folds_are_equal_shares_and_repeatable():
+    folds = ln.protein_folds(100, 5, SEED)
+    assert np.bincount(folds).tolist() == [20] * 5
+    assert np.array_equal(folds, ln.protein_folds(100, 5, SEED))
+    assert not np.array_equal(folds, ln.protein_folds(100, 5, SEED + 1))
+
+
+def test_every_pair_is_tested_once_by_a_model_that_saw_neither_protein():
+    s = simulate(n_pairs=5_000, n_proteins=200)
+    folds = ln.protein_folds(s["n_proteins"], 5, SEED)
+    tested = np.zeros(len(s["i"]), dtype=int)
+    n_splits = 0
+    for train, test in ln.splits(folds[s["i"]], folds[s["j"]], 5):
+        n_splits += 1
+        tested += test
+        seen = set(s["i"][train]) | set(s["j"][train])
+        assert not seen & (set(s["i"][test]) | set(s["j"][test]))
+        assert train.any()
+    assert n_splits == 15
+    assert (tested == 1).all()
+
+
+def test_to_score_truncates_and_stays_in_range():
+    assert ln.to_score(np.array([0.0, 0.0004, 0.1509, 0.9, 0.9999, 1.0])).tolist() == [1, 1, 150, 900, 999, 999]
+
+
+def test_measures_match_scikit_learn():
+    rng = np.random.default_rng(3)
+    score = rng.integers(1, 1000, 20_000).astype(np.int16)
+    true = rng.random(20_000) < score / 1000
+    zeros = np.zeros(20_000, dtype=np.int8)
+    m = ln.ranking_and_calibration(cells(score, true, zeros, zeros))
+    assert m["average_precision"] == pytest.approx(average_precision_score(true, score))
+    assert m["auroc"] == pytest.approx(roc_auc_score(true, score))
+    assert m["brier"] == pytest.approx(brier_score_loss(true, score / 1000))
+
+
+def test_learned_score_beats_the_fixed_rule_when_a_channel_is_noise():
+    s = simulate()
+    scores = held_out(s)
+    string, recal, learned = (measures(s, scores[name]) for name in ln.SCORES)
+    assert learned["average_precision"] > string["average_precision"] + 0.02
+    assert learned["brier"] < recal["brier"] < string["brier"]
+    # Recalibration is monotone, so it cannot change the ranking by more than rounding.
+    assert recal["auroc"] == pytest.approx(string["auroc"], abs=0.005)
+
+
+def test_shuffled_labels_give_no_skill():
+    s = simulate(shuffle=True)
+    learned = measures(s, held_out(s)["learned"])
+    assert learned["auroc"] == pytest.approx(0.5, abs=0.02)
+    assert learned["average_precision"] == pytest.approx(s["true"].mean(), abs=0.02)
+
+
+def test_a_planted_study_gap_survives_learning():
+    """The model sees no study information, so it cannot remove a gap that is not in the channels."""
+    s = simulate(little_log_or=np.log(3))
+    c = cells(held_out(s)["learned"], s["true"], s["group"], s["depth"])
+    assert fit_same_score(c, "group", "well", False, clip=ln.CLIP)["little"] == pytest.approx(3, rel=0.25)
+    s0 = simulate()
+    c0 = cells(held_out(s0)["learned"], s0["true"], s0["group"], s0["depth"])
+    assert fit_same_score(c0, "group", "well", False, clip=ln.CLIP)["little"] == pytest.approx(1, rel=0.2)
+
+
+def test_run_end_to_end_on_a_synthetic_reference():
+    rng = np.random.default_rng(5)
+    proteins = [f"9606.P{n:03d}" for n in range(300)]
+    sets = {f"set{n}": frozenset(rng.choice(proteins, 12, replace=False)) for n in range(120)}
+    ref = Reference("toy", 9606, "functional", "independent", sets, {}, MappingReport(0, 0, 0))
+    together = {frozenset(p) for members in sets.values() for p in
+                [(a, b) for a in members for b in members if a < b]}
+    rows = []
+    for a in range(300):
+        for b in rng.choice(np.arange(a + 1, 300), min(60, 299 - a), replace=False) if a < 299 else []:
+            hit = frozenset((proteins[a], proteins[b])) in together
+            rows.append((proteins[a], proteins[b], int(rng.integers(300, 900) if hit else rng.integers(41, 700)),
+                         int(rng.integers(41, 900))))
+    sc = pd.DataFrame(rows, columns=["protein1", "protein2", "ch_experiments", "ch_textmining"])
+    sc["no_database"] = _string_rule(sc[["ch_experiments", "ch_textmining"]].to_numpy(dtype=float))
+    study = pd.DataFrame({"protein": proteins, "focused": rng.integers(0, 200, 300),
+                          "group_focused": rng.choice(["little", "typical", "well"], 300)})
+
+    t = ln.run(ref, sc, study, ["experiments", "textmining"], k=K, reps=5, seed=SEED)
+
+    assert list(t["metrics"].columns) == ln.METRIC_COLUMNS
+    assert set(t["metrics"]["score"]) == {*ln.SCORES, *[f"{a} - {b}" for a, b in ln.DIFFERENCES]}
+    assert set(t["metrics"]["measure"]) == set(ln.MEASURES)
+    assert np.isfinite(t["metrics"]["estimate"]).all()
+    assert len(t["or"]) == len(ln.SCORES) * 2 * 2  # little and typical, plain and depth-matched
+    assert set(t["reliability"]["score"]) == set(ln.SCORES)
+    counts = t["counts"].set_index("key")["value"]
+    assert int(counts["models"]) == K * (K + 1) // 2
+    in_ref = set().union(*sets.values())
+    listed = (sc["no_database"] >= 150) & sc["protein1"].isin(in_ref) & sc["protein2"].isin(in_ref)
+    assert int(counts["listed_pairs"]) == int(listed.sum())
+
+
+def test_report_renders_from_tables():
+    from mpn.figures import fig6_learned, learned_md
+
+    names = [*ln.SCORES, *[f"{a} - {b}" for a, b in ln.DIFFERENCES]]
+    tables = {
+        "metrics": pd.DataFrame([{"score": s, "measure": m, "estimate": 0.5, "lo": 0.4, "hi": 0.6}
+                                 for s in names for m in ln.MEASURES]),
+        "or": pd.DataFrame([{"score": s, "level": lv, "estimate": 2.0, "lo": 1.5, "hi": 2.5, "depth_matched": dm,
+                             "skipped": 0, "reps": 5}
+                            for s in ln.SCORES for lv in ("little", "typical") for dm in (False, True)]),
+        "reliability": pd.DataFrame([{"score": s, "bin": "200-299", "mean_score": 0.25, "observed": 0.2, "n": 500.0,
+                                      "drawn": True} for s in ln.SCORES]),
+        "counts": pd.DataFrame({"key": ["models"], "value": ["15"]}),
+    }
+    assert len(fig6_learned(tables).axes) == 2
+    md = learned_md(tables)
+    assert "| Learned combination | 0.500 (0.400–0.600) | 0.500 (0.400–0.600) | 0.500 (0.400–0.600) |" in md
+    assert "| Learned combination minus STRING formula, recalibrated |" in md
+    assert "| Learned combination | little | annotation depth | 2.00 (1.50–2.50) |" in md
+    assert "learned-design.md" in md

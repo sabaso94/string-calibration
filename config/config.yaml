@@ -30,6 +30,10 @@ kegg_excluded_maps: ["04740", "04742", "04080", "04060", "04061", "02010"]
 sample_reps: 30
 results_dir: results
 
+# Learned combination of the channel scores (docs/learned-design.md).
+learned:
+  reference: reactome
+
 # Prospective check (docs/prospective-design.md): STRING v11.5 graded on screens imported in v12.0.
 prospective:
   pmid_max: 32600000        # PubMed IDs assigned up to 1 July 2020

@@ -14,6 +14,7 @@ dependencies = [
     "pyyaml",
     "requests",
     "snakemake>=8",
+    "scikit-learn>=1.5",
 ]
 
 [project.scripts]

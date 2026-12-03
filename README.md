@@ -40,6 +40,25 @@ To test this, an older score (STRING v11.5) was compared with two interaction sc
 
 The plan for this test was committed before the results were computed: [docs/prospective-design.md](docs/prospective-design.md).
 
+## Does a learned combination do better?
+
+STRING combines its evidence channels with a fixed formula. As a comparison, gradient-boosted trees were trained on the same six channel scores to predict Reactome links. Every pair was scored by a model that had seen neither of its proteins in training.
+
+| Score | Average precision | Brier score | Odds ratio, little- vs well-studied |
+|---|---|---|---|
+| STRING formula | 0.339 | 0.124 | 3.07 (2.66–3.53) |
+| STRING formula, rescaled to Reactome | 0.339 | 0.062 | 3.07 (2.66–3.53) |
+| Learned combination | 0.393 | 0.059 | 3.83 (3.34–4.35) |
+
+![Calibration of the three scores on held-out proteins, and the odds ratio of each](figures/fig6_learned.png)
+
+- The learned score ranks true links better: average precision rises by 0.054 (95% interval 0.048–0.060).
+- Most of the gain in calibration comes from rescaling the STRING score to Reactome. STRING is calibrated on KEGG, so the rescaled score is the fair baseline.
+- The difference between little- and well-studied proteins does not shrink. It grows. A better combination of the channels does not remove it.
+- The model is trained and tested on Reactome only, so it shows better agreement with Reactome, not a better score in general.
+
+The plan for this comparison was committed before any model was trained: [docs/learned-design.md](docs/learned-design.md).
+
 ## Method
 
 - STRING's rule for combining channel scores was reimplemented. It reproduces the published score within ±1 for at least 99.6% of pairs.
@@ -47,7 +66,7 @@ The plan for this test was committed before the results were computed: [docs/pro
 - A logistic regression estimates the odds ratio between the two groups at equal score.
 - Intervals come from a bootstrap over proteins (1,000 replicates).
 
-Full results: [docs/results.md](docs/results.md) and [docs/prospective.md](docs/prospective.md). Terms: [GLOSSARY.md](GLOSSARY.md).
+Full results: [docs/results.md](docs/results.md), [docs/prospective.md](docs/prospective.md) and [docs/learned.md](docs/learned.md). Terms: [GLOSSARY.md](GLOSSARY.md).
 
 ## Limitations
 
@@ -61,10 +80,11 @@ Full results: [docs/results.md](docs/results.md) and [docs/prospective.md](docs/
 uv sync
 uv run snakemake -c16 all fix       # main analysis
 uv run snakemake -c4 prospective    # test on screens
+uv run snakemake -c16 learned       # learned combination
 uv run pytest                       # tests
 ```
 
-The pipeline downloads all inputs and checks them against the checksums in `config/manifest.tsv`. It runs on a CPU in about 20 minutes.
+The pipeline downloads all inputs and checks them against the checksums in `config/manifest.tsv`. It runs on a CPU in about 25 minutes.
 
 ## Data
 

@@ -104,14 +104,14 @@ def cells(
     return out
 
 
-def _bin_labels(score: pd.Series) -> pd.Series:
-    labels = [f"{a}-{b - 1}" for a, b in zip(EDGES[:-1], EDGES[1:])]
-    return pd.cut(score, bins=list(EDGES), right=False, labels=labels)
+def _bin_labels(score: pd.Series, edges=EDGES) -> pd.Series:
+    labels = [f"{a}-{b - 1}" for a, b in zip(edges[:-1], edges[1:])]
+    return pd.cut(score, bins=list(edges), right=False, labels=labels)
 
 
-def reliability(cells_df: pd.DataFrame, by: list[str]) -> pd.DataFrame:
+def reliability(cells_df: pd.DataFrame, by: list[str], edges=EDGES) -> pd.DataFrame:
     """Reliability-curve table: one row per bin (and per ``by`` level)."""
-    c = cells_df.assign(bin=_bin_labels(cells_df["score"]), sn=cells_df["score"] * cells_df["n"])
+    c = cells_df.assign(bin=_bin_labels(cells_df["score"], edges), sn=cells_df["score"] * cells_df["n"])
     g = c.groupby([*by, "bin"], observed=True)[["n", "k", "sn"]].sum().reset_index()
     g = g[g["n"] > 0]
     g["mean_score"] = g["sn"] / g["n"] / 1000
@@ -139,13 +139,14 @@ def _logit(p: np.ndarray) -> np.ndarray:
 
 
 def fit_same_score(
-    cells_df: pd.DataFrame, contrast: str, ref_level: str, depth_matched: bool
+    cells_df: pd.DataFrame, contrast: str, ref_level: str, depth_matched: bool, clip=CLIP
 ) -> dict[str, float]:
     """Same-score odds ratios: exp(c) per level of ``contrast`` against ``ref_level``.
 
     Binomial GLM of k/n on logit(score) plus treatment-coded ``contrast``
     (plus depth-bin dummies when ``depth_matched``), weighted by n. Rows with
-    the level "none" (proteins without a study group) are left out.
+    the level "none" (proteins without a study group) are left out. Scores
+    are clipped to ``clip`` before the logit.
     """
     c = cells_df[(cells_df[contrast] != "none") & (cells_df["n"] > 0)]
     levels = [lv for lv in pd.unique(cells_df.loc[cells_df[contrast] != "none", contrast]) if lv != ref_level]
@@ -153,7 +154,7 @@ def fit_same_score(
     for lv in [ref_level, *levels]:
         if totals.get(lv, 0) <= 0:
             raise FitFailed(f"level {lv!r} has no weight")
-    x = [np.ones(len(c)), _logit(np.clip(c["score"].to_numpy() / 1000, *CLIP))]
+    x = [np.ones(len(c)), _logit(np.clip(c["score"].to_numpy() / 1000, *clip))]
     x += [(c[contrast] == lv).to_numpy(dtype=float) for lv in levels]
     if depth_matched:
         for d in DEPTH_BINS[1:]:
