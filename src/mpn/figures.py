@@ -182,11 +182,14 @@ def fig2_headline(tables: dict) -> plt.Figure:
               "gobp_yeast": "GO BP (yeast)"}
     for aid, title in HEADLINE:
         short = shorts[aid]
-        for dm, tag in ((True, "depth-matched"), (False, "plain")):
+        for dm, tag in ((True, "matched on annotation depth"), (False, "not matched")):
             rows.append((f"{short}, {tag}", _or_row(tables, aid, "little", dm), GROUP_COLORS["little"]))
     _forest(ax, rows, "Same-score odds ratio, little- vs well-studied (log scale; 1 = equally reliable)")
     ax.set_title("Same-score odds ratio with 95% interval", loc="left", fontsize=9.5)
     fig.subplots_adjust(left=0.08, right=0.98, top=0.94, bottom=0.08, wspace=0.3)
+    # The forest labels are long: give them their own left margin so none is cut off.
+    pos = ax.get_position()
+    ax.set_position([0.34, pos.y0, 0.98 - 0.34, pos.height])
     return fig
 
 
