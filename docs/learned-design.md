@@ -60,3 +60,28 @@ Intervals come from the protein-level Poisson bootstrap of the main audit (1,000
 - The range of each channel score.
 
 No model had been trained when this file was committed.
+
+## Addendum: transfer test and channel importance
+
+Added after the first results ([learned.md](learned.md)) and committed before either of the two analyses below was run. The first results leave two questions open: whether the better ranking is only a better fit to Reactome, and why the study gap grows.
+
+### Transfer test
+
+- **Question.** Does the model trained on Reactome also rank better on a reference it was not trained on?
+- **References.** KEGG pathways (human) and CORUM-strict complexes (human), both built as in the main audit and both graded on the same functional scores without database evidence. KEGG is a second curated pathway database. CORUM-strict is a different kind of truth: membership of the same protein complex.
+- **Models.** The 15 Reactome models of the first analysis, unchanged. A pair is scored by a model whose training pairs contain neither of its proteins; proteins that are not in Reactome were never seen by any model. Nothing is fitted on the transfer references.
+- **Measures.** Average precision and AUROC, with the protein-level bootstrap over the proteins of the transfer reference. Calibration is reported but not compared: STRING is calibrated on KEGG, and the learned and rescaled scores are fitted to Reactome's share of true pairs, which differs from KEGG's and CORUM's.
+- **Predictions.** On KEGG the learned score ranks better than STRING (the interval of the difference in average precision excludes 0), by less than on Reactome. On CORUM-strict I expect a gain as well but am less sure, because complexes reward experimental evidence more than pathways do. A gain on neither reference would mean the model mainly learned Reactome.
+- **Limit.** KEGG and Reactome are both curated from the literature and share many pairs, so KEGG is a weak test of independence. CORUM-strict is the harder one.
+
+### Channel importance
+
+- **Question.** Which channels does each score rely on, and does that explain why the study gap grows?
+- **Method.** On the held-out Reactome pairs, one channel at a time is shuffled between pairs, and the score is computed again: with STRING's formula, and with the held-out model. The importance of a channel is the drop in average precision. For this comparison the STRING score is recombined from the six channel scores, which differs slightly from the published score because each channel score is already truncated; the agreement is reported.
+- **Summary measure.** The literature share: the drop for experiments plus the drop for text mining, divided by the sum of the drops over all six channels.
+- **Prediction.** The literature share is higher for the learned score than for STRING's formula (the interval of the difference excludes 0). The prospective check found the study gap mainly in the literature channels, so a model that leans more on them should show a larger gap. If the literature share is not higher, the growth of the gap is not explained by this analysis and will be reported as unexplained.
+- **Limit.** Shuffling one channel at a time is a rough guide when channels are correlated.
+
+### Already looked at
+
+The first results in [learned.md](learned.md), and the per-channel study gaps of the main audit ([results.md](results.md)). No transfer score and no channel importance had been computed when this addendum was committed.
