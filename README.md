@@ -50,14 +50,26 @@ STRING combines its evidence channels with a fixed formula. As a comparison, gra
 | STRING formula, rescaled to Reactome | 0.339 | 0.062 | 3.07 (2.66–3.53) |
 | Learned combination | 0.393 | 0.059 | 3.83 (3.34–4.35) |
 
-![Calibration of the three scores on held-out proteins, and the odds ratio of each](figures/fig6_learned.png)
+![Calibration of the three scores, the odds ratio of each, and what each score relies on](figures/fig6_learned.png)
 
-- The learned score ranks true links better: average precision rises by 0.054 (95% interval 0.048–0.060).
+- The learned score ranks true links better on Reactome.
 - Most of the gain in calibration comes from rescaling the STRING score to Reactome. STRING is calibrated on KEGG, so the rescaled score is the fair baseline.
 - The difference between little- and well-studied proteins does not shrink. It grows. A better combination of the channels does not remove it.
-- The model is trained and tested on Reactome only, so it shows better agreement with Reactome, not a better score in general.
 
-The plan for this comparison was committed before any model was trained: [docs/learned-design.md](docs/learned-design.md).
+**Does the gain hold on other references?** The Reactome models were also graded on two references they were not trained on.
+
+| Reference | STRING formula | Learned combination | Difference in average precision |
+|---|---|---|---|
+| Reactome (training reference) | 0.339 | 0.393 | 0.054 (0.048 to 0.060) |
+| KEGG pathways | 0.376 | 0.408 | 0.032 (0.027 to 0.036) |
+| CORUM complexes | 0.209 | 0.219 | 0.011 (0.001 to 0.022) |
+
+- On KEGG, a second pathway database, about half of the gain remains.
+- On protein complexes there is almost no gain, and the AUROC is lower than for STRING's formula (0.784 against 0.809). The model learned what makes two proteins share a pathway, not a better score in general.
+
+**Why does the difference grow?** The plan predicted that the learned score relies more on the two literature channels (experiments and text mining). This prediction failed: their share of the importance is lower for the learned score (0.80) than for STRING's formula (0.87). The planned analysis therefore does not explain the growth. One observation made after seeing the results: the learned score relies more on text mining and on co-occurrence, and text mining is the channel with the largest difference between the two groups (5.11).
+
+The plan for each of these analyses was committed before it was run: [docs/learned-design.md](docs/learned-design.md).
 
 ## Method
 
@@ -84,7 +96,7 @@ uv run snakemake -c16 learned       # learned combination
 uv run pytest                       # tests
 ```
 
-The pipeline downloads all inputs and checks them against the checksums in `config/manifest.tsv`. It runs on a CPU in about 25 minutes.
+The pipeline downloads all inputs and checks them against the checksums in `config/manifest.tsv`. It runs on a CPU in about 35 minutes.
 
 ## Data
 

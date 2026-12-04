@@ -404,63 +404,135 @@ LEARNED_SCORES = {"string": "STRING formula", "recalibrated": "STRING formula, r
                   "learned": "Learned combination"}
 LEARNED_COLORS = {"string": "#4d4d4d", "recalibrated": "#b8860b", "learned": "#8250c4"}
 LEARNED_MEASURES = {"average_precision": "Average precision", "auroc": "AUROC", "brier": "Brier score"}
+LEARNED_REFS = {"reactome": "Reactome (training reference)", "kegg_human": "KEGG (transfer)",
+                "corum_strict": "CORUM-strict (transfer)"}
+CHANNEL_NAMES = {"neighborhood": "Neighbourhood", "fusion": "Fusion", "cooccurence": "Co-occurrence",
+                 "coexpression": "Co-expression", "experiments": "Experiments", "textmining": "Text mining"}
+LEARNED_TABLES = ("metrics", "or", "reliability", "importance", "counts")
 
 
 def load_learned(results_dir: Path) -> dict[str, pd.DataFrame]:
     d = Path(results_dir) / "learned"
-    return {t: _read(d / f"{t}.tsv") for t in ("metrics", "or", "reliability", "counts")}
+    return {t: _read(d / f"{t}.tsv") for t in LEARNED_TABLES}
 
 
-def _interval(r) -> str:
-    return f"{r['estimate']:.3f} ({r['lo']:.3f}–{r['hi']:.3f})"
+def _interval(r, fmt: str = "{:.3f}") -> str:
+    return f"{fmt.format(r['estimate'])} ({fmt.format(r['lo'])} to {fmt.format(r['hi'])})"
+
+
+def _training_reference(tables: dict[str, pd.DataFrame]) -> str:
+    return str(tables["metrics"]["reference"].iloc[0])
+
+
+def _importance(tables: dict[str, pd.DataFrame], score: str) -> pd.DataFrame:
+    imp = tables["importance"]
+    return imp[imp.score.astype(str) == score].set_index("channel")
 
 
 def fig6_learned(tables: dict[str, pd.DataFrame]) -> plt.Figure:
-    """Held-out reliability curves of the three scores, and the study gap of each."""
-    fig, (ax, fx) = plt.subplots(1, 2, figsize=(9, 3.6), gridspec_kw={"width_ratios": [1, 1.05]})
+    """Held-out reliability curves of the three scores, the study gap of each, and what each relies on."""
+    ref = _training_reference(tables)
+    fig, (ax, fx, bx) = plt.subplots(1, 3, figsize=(13, 3.7), gridspec_kw={"width_ratios": [1, 1.05, 1]})
     ax.plot([0, 1], [0, 1], ls="--", lw=1, color=TEXT_2, label="Score = share of true pairs")
     rel = tables["reliability"]
+    rel = rel[rel.reference.astype(str) == ref]
     for s, name in LEARNED_SCORES.items():
         _curve(ax, rel[rel.score.astype(str) == s], LEARNED_COLORS[s], name)
     _axes_style(ax, "Calibration on held-out proteins (Reactome)", "Score (bin mean)")
     ax.set_ylim(0, 1)
     ax.legend(loc="upper left", fontsize=8)
+
     odds = tables["or"]
-    odds = odds[(odds.level.astype(str) == "little") & odds.depth_matched.astype(bool)].set_index("score")
+    odds = odds[(odds.reference.astype(str) == ref) & (odds.level.astype(str) == "little")
+                & odds.depth_matched.astype(bool)].set_index("score")
     _forest(fx, [(LEARNED_SCORES[s], odds.loc[s], LEARNED_COLORS[s]) for s in LEARNED_SCORES if s in odds.index],
             "Odds ratio, little- vs well-studied, at the same score")
     fx.set_title("Study gap, matched on annotation depth", loc="left", fontsize=9.5)
     fx.set_ylim(-0.7, len(LEARNED_SCORES) - 0.3)
+
+    channels = [c for c in CHANNEL_NAMES if c in set(tables["importance"].channel.astype(str))]
+    y = np.arange(len(channels))[::-1]
+    for dy, s in ((0.19, "string"), (-0.19, "learned")):
+        imp = _importance(tables, s).reindex(channels)
+        bx.barh(y + dy, imp.estimate, height=0.36, color=LEARNED_COLORS[s], label=LEARNED_SCORES[s])
+        bx.errorbar(imp.estimate, y + dy, xerr=[imp.estimate - imp.lo, imp.hi - imp.estimate], fmt="none",
+                    ecolor=TEXT, elinewidth=1)
+    bx.set_yticks(y, [CHANNEL_NAMES[c] for c in channels])
+    bx.set_xlabel("Drop in average precision\nwhen the channel is shuffled")
+    bx.set_title("What each score relies on", loc="left", fontsize=9.5)
+    bx.grid(axis="y", visible=False)
+    bx.tick_params(axis="y", length=0)
+    bx.legend(loc="upper right", fontsize=8)
     fig.tight_layout()
     return fig
 
 
+def _learned_metric_rows(m: pd.DataFrame, names: list[str], label, measures=LEARNED_MEASURES) -> pd.DataFrame:
+    wide = {s: m[m.score.astype(str) == s].set_index("measure") for s in pd.unique(m.score.astype(str))}
+    return pd.DataFrame([{"Score": label(s), **{measures[k]: _interval(wide[s].loc[k]) for k in measures
+                                                if k in wide[s].index}} for s in names if s in wide])
+
+
+def _difference_label(s: str) -> str:
+    return " minus ".join(LEARNED_SCORES[p] for p in s.split(" - "))
+
+
 def learned_md(tables: dict[str, pd.DataFrame]) -> str:
     """The results page of the learned combination."""
-    m, odds = tables["metrics"], tables["or"]
+    m, odds, counts = tables["metrics"], tables["or"], tables["counts"]
+    ref = _training_reference(tables)
+    refs = list(pd.unique(m.reference.astype(str)))
+    diffs = [s for s in pd.unique(m.score.astype(str)) if " - " in s]
+    here = m[m.reference.astype(str) == ref]
     out = ["# Learned combination: results\n",
            "Generated by the pipeline. The design and the predictions were fixed beforehand in "
            "[learned-design.md](learned-design.md). Every number is computed on predictions for proteins the "
            "model did not see in training; intervals are 95% protein-level bootstrap intervals.\n",
-           "## Ranking and calibration\n",
-           "Higher is better for average precision and AUROC; lower is better for the Brier score.\n"]
-    wide = {s: m[m.score.astype(str) == s].set_index("measure") for s in pd.unique(m.score.astype(str))}
+           "## Ranking and calibration on Reactome\n",
+           "Higher is better for average precision and AUROC; lower is better for the Brier score.\n",
+           _md_table(_learned_metric_rows(here, list(LEARNED_SCORES), LEARNED_SCORES.get)), "\n### Differences\n",
+           _md_table(_learned_metric_rows(here, diffs, _difference_label)),
+           "\n## Transfer test\n",
+           "The models trained on Reactome, graded on references they were not trained on. Calibration is shown "
+           "but not compared: the learned and recalibrated scores are fitted to Reactome's share of true pairs.\n"]
+    for r in refs[1:]:
+        sub = m[m.reference.astype(str) == r]
+        out += [f"### {LEARNED_REFS.get(r, r)}\n", _md_table(_learned_metric_rows(sub, list(LEARNED_SCORES), LEARNED_SCORES.get)),
+                "", _md_table(_learned_metric_rows(sub, [d for d in diffs if d == "learned - string"], _difference_label,
+                                                   {k: v for k, v in LEARNED_MEASURES.items() if k != "brier"})), ""]
 
-    def rows(names: list[str], label) -> pd.DataFrame:
-        return pd.DataFrame([{"Score": label(s), **{LEARNED_MEASURES[k]: _interval(wide[s].loc[k])
-                                                    for k in LEARNED_MEASURES if k in wide[s].index}}
-                             for s in names if s in wide])
+    out.append("## Channel importance\n")
+    out.append("The drop in average precision on held-out Reactome pairs when one channel is shuffled between pairs. "
+               "The last column is the same-score odds ratio of little- against well-studied for that channel's own "
+               "score, matched on annotation depth, from the main audit.\n")
+    gaps = tables.get("channel_gaps", pd.DataFrame())
+    if len(gaps):
+        gaps = gaps[(gaps.level.astype(str) == "little") & gaps.depth_matched.astype(bool)].set_index("channel")
+    s_imp, l_imp = _importance(tables, "string"), _importance(tables, "learned")
+    rows = []
+    for ch in [c for c in CHANNEL_NAMES if c in s_imp.index]:
+        rows.append({"Channel": CHANNEL_NAMES[ch], "STRING formula": _interval(s_imp.loc[ch]),
+                     "Learned combination": _interval(l_imp.loc[ch]),
+                     "Study gap of the channel": _interval(gaps.loc[ch], "{:.2f}") if ch in getattr(gaps, "index", []) else "not estimated"})
+    out.append(_md_table(pd.DataFrame(rows)))
+    share = tables["importance"][tables["importance"].channel.astype(str) == "literature_share"].set_index("score")
+    names = {"string": "STRING formula", "learned": "Learned combination",
+             "learned - string": "Learned combination minus STRING formula"}
+    out += ["\nLiterature share (experiments plus text mining, as a share of the summed drops):\n",
+            _md_table(pd.DataFrame([{"Score": names[s], "Literature share": _interval(share.loc[s])}
+                                    for s in names if s in share.index]))]
 
-    out += [_md_table(rows(list(LEARNED_SCORES), LEARNED_SCORES.get)), "\n## Differences\n",
-            _md_table(rows([s for s in wide if " - " in s],
-                           lambda s: " minus ".join(LEARNED_SCORES[p] for p in s.split(" - ")))),
-            "\n## Same-score odds ratios against well-studied\n"]
+    out.append("\n## Same-score odds ratios against well-studied\n")
     out += [_md_table(pd.DataFrame({
-        "Score": odds.score.map(LEARNED_SCORES), "Group": odds.level,
-        "Matched on": np.where(odds.depth_matched.astype(bool), "annotation depth", "nothing"),
+        "Reference": odds.reference.map(lambda r: LEARNED_REFS.get(r, r)), "Score": odds.score.map(LEARNED_SCORES),
+        "Group": odds.level, "Matched on": np.where(odds.depth_matched.astype(bool), "annotation depth", "nothing"),
         "Odds ratio (95% interval)": [f"{e:.2f} ({a:.2f}–{b:.2f})" for e, a, b in zip(odds.estimate, odds.lo, odds.hi)]})),
-        "\n## Counts\n", _md_table(tables["counts"]), "\n## Reliability curves\n"]
+        "\n## Counts\n"]
+    for r in refs:
+        out += [f"### {LEARNED_REFS.get(r, r)}\n", _md_table(counts[counts.reference.astype(str) == r][["key", "value"]]), ""]
+    out.append("## Reliability curves\n")
     rel = tables["reliability"]
-    for s, r in rel.groupby("score", sort=False):
-        out += [f"### {LEARNED_SCORES.get(s, s)}\n", _md_table(r.drop(columns=["score"])), ""]
+    for (r, s), part in rel.groupby(["reference", "score"], sort=False):
+        out += [f"### {LEARNED_REFS.get(r, r)}: {LEARNED_SCORES.get(s, s)}\n",
+                _md_table(part.drop(columns=["reference", "score"])), ""]
     return "\n".join(out)

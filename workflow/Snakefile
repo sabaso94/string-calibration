@@ -259,23 +259,26 @@ rule prospective_report:
 
 # ------------------------------------------------------------------- learned
 
-LEARNED_REF = config["learned"]["reference"]
-LEARNED_SPEC = ANALYSES["references"][LEARNED_REF]
+LEARNED = config["learned"]
+LEARNED_SPEC = ANALYSES["references"][LEARNED["reference"]]
+LEARNED_TABLES = ("metrics", "or", "reliability", "importance", "counts")
 
 
 rule learned_tables:
     """A learned combination of the channel scores against STRING's formula (docs/learned-design.md)."""
     input:
-        ref=RES / "refs" / f"{LEARNED_REF}.pkl",
+        ref=RES / "refs" / f"{LEARNED['reference']}.pkl",
+        transfer=[RES / "refs" / f"{r}.pkl" for r in LEARNED["transfer"]],
         scores=RES / "scores" / f"{LEARNED_SPEC['organism']}_{LEARNED_SPEC['network']}.parquet",
         study=RES / "study" / f"{LEARNED_SPEC['organism']}.tsv",
     output:
-        [RES / "learned" / f"{t}.tsv" for t in ("metrics", "or", "reliability", "counts")],
+        [RES / "learned" / f"{t}.tsv" for t in LEARNED_TABLES],
     params:
         channels=ANALYSES["channels"][LEARNED_SPEC["network"]],
         k=config["folds"]["k"],
         reps=config["sample_reps"] if SAMPLE else config["bootstrap"]["reps"],
         seed=config["bootstrap"]["seed"],
+        tables=LEARNED_TABLES,
     script:
         "scripts/learned.py"
 
@@ -289,6 +292,7 @@ rule learned:
 rule learned_report:
     input:
         rules.learned_tables.output,
+        gaps=RES / f"or_{LEARNED['channel_gaps']}.tsv",
     output:
         fig=FIGDIR / "fig6_learned.png",
         md=DOCDIR / "learned.md",

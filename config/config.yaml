@@ -32,7 +32,9 @@ results_dir: results
 
 # Learned combination of the channel scores (docs/learned-design.md).
 learned:
-  reference: reactome
+  reference: reactome                               # the models are trained on this reference only
+  transfer: [kegg_human, corum_strict]              # graded with the same models, never trained on
+  channel_gaps: group_by_channel_reactome_human     # per-channel study gaps shown next to the importance
 
 # Prospective check (docs/prospective-design.md): STRING v11.5 graded on screens imported in v12.0.
 prospective:
